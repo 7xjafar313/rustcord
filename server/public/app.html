@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>sup — Inbox &amp; Play</title>
+  <link rel="icon" type="image/png" href="/assets/sup_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/assets/styles.css" />
+  <style>
+    body {
+      background: #eef0f4;
+    }
+    .splash-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9000;
+      background: linear-gradient(145deg, #ff1e78 0%, #ff6a2b 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      color: #fff;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    .splash-overlay.done {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .splash-overlay img {
+      width: 108px;
+      height: 108px;
+      border-radius: 28px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Header */
+    .top-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px 10px;
+      background: #ffffff;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: none;
+      background: #f3f4f6;
+      color: #111827;
+      font-size: 18px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      position: relative;
+      text-decoration: none;
+    }
+    .tabs-row {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      color: #9ca3af;
+      cursor: pointer;
+      position: relative;
+      padding: 4px 2px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tab-btn.active {
+      color: #111827;
+    }
+    .unread-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+      display: inline-block;
+    }
+
+    /* INBOX Carousel */
+    .inbox-body {
+      padding: 12px 16px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .carousel-wrap {
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      display: flex;
+      gap: 12px;
+      scrollbar-width: none;
+      padding: 4px 2px;
+    }
+    .carousel-wrap::-webkit-scrollbar {
+      display: none;
+    }
+    .prompt-slide {
+      min-width: 100%;
+      scroll-snap-align: center;
+      border-radius: 28px;
+      padding: 26px 20px 56px;
+      color: #ffffff;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      min-height: 238px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.14);
+      background-size: cover;
+      background-position: center;
+    }
+    .prompt-slide.has-photo::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.52);
+    }
+    .prompt-slide > * {
+      position: relative;
+      z-index: 1;
+    }
+    .slide-avatar {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 3px solid #ffffff;
+      background: rgba(255, 255, 255, 0.2);
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      font-weight: 900;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .slide-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .slide-badge {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
+    .slide-text {
+      font-size: 19px;
+      font-weight: 800;
+      line-height: 1.45;
+      max-width: 300px;
+    }
+    .upload-photo-chip {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      z-index: 2;
+      background: rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dots-row {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-top: -6px;
+    }
+    .dot-ind {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #d1d5db;
+      cursor: pointer;
+    }
+    .dot-ind.active {
+      background: #111827;
+      width: 18px;
+      border-radius: 999px;
+    }
+    .step-card {
+      background: #f5f6f8;
+      border-radius: 26px;
+      padding: 20px 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .step-title {
+      font-size: 16px;
+      font-weight: 900;
+      color: #111827;
+    }
+    .link-preview {
+      font-size: 13px;
+      font-weight: 800;
+      color: #4b5563;
+      direction: ltr;
+      word-break: break-all;
+    }
+    .copy-pill {
+      border: 2px solid #ff1e78;
+      color: #ff1e78;
+      background: #ffffff;
+      border-radius: 999px;
+      padding: 8px 24px;
+      font-weight: 900;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* PLAY Messages List */
+    .play-body {
+      padding: 6px 14px 100px;
+      min-height: calc(100dvh - 68px);
+    }
+    .msg-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 6px;
+      border-bottom: 1px solid #f3f4f6;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .msg-row:active {
+      background: #f9fafb;
+    }
+    .heart-box {
+      width: 48px;
+      height: 48px;
+      border-radius: 16px;
+      background: #fff0f5;
+      display: grid;
+      place-items: center;
+      font-size: 23px;
+      flex-shrink: 0;
+      border: 1px solid #ffe0ec;
+    }
+    .heart-box.read {
+      background: #f8fafc;
+      border-color: #eef2f6;
+      filter: grayscale(0.55) opacity(0.7);
+    }
+    .msg-preview {
+      flex: 1;
+      min-width: 0;
+    }
+    .msg-preview-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #111827;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .msg-preview-time {
+      font-size: 12px;
+      color: #6b7280;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+    .floating-cta {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      width: calc(100% - 48px);
+      max-width: 390px;
+    }
+
+    /* Modals & Sheets */
+    .modal-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      background: #ffffff;
+      max-width: 460px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 600;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .sheet-panel {
+      width: 100%;
+      max-width: 460px;
+      background: #ffffff;
+      border-radius: 26px 26px 0 0;
+      padding: 16px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 92dvh;
+      overflow-y: auto;
+    }
+    .sheet-item {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: none;
+      background: #f7f8fa;
+      font-size: 15px;
+      font-weight: 800;
+      color: #111827;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+      display: block;
+    }
+
+    /* Story Reply Detail */
+    .detail-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+    }
+    .platform-pills {
+      display: flex;
+      gap: 8px;
+      background: #f3f4f6;
+      padding: 4px;
+      border-radius: 999px;
+    }
+    .platform-pill {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 15px;
+    }
+    .platform-pill.active {
+      background: #111827;
+      color: #ffffff;
+    }
+    .story-card-box {
+      margin: 18px 22px 14px;
+      border-radius: 26px;
+      overflow: hidden;
+      box-shadow: 0 18px 42px rgba(17, 24, 39, 0.14);
+      border: 1px solid #eef0f4;
+    }
+    .story-card-top {
+      padding: 24px 20px;
+      color: #ffffff;
+      font-size: 17px;
+      font-weight: 800;
+      text-align: center;
+      background: var(--grad);
+    }
+    .story-card-bottom {
+      padding: 28px 20px;
+      background: #ffffff;
+      color: #111827;
+      font-size: 20px;
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.5;
+      min-height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .detail-tools {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      margin: 8px 0 18px;
+    }
+    .tool-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid #e5e7eb;
+      background: #fff;
+      font-size: 20px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .color-wheel {
+      background: conic-gradient(red, orange, yellow, green, cyan, blue, violet, red);
+      border: 3px solid #fff;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+    }
+    .detail-actions {
+      padding: 12px 22px 28px;
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Hints Modal */
+    .hints-card {
+      background: #f7f8fa;
+      border-radius: 20px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+    }
+    .hints-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+      text-align: center;
+    }
+    .hints-stat-num {
+      font-size: 19px;
+      font-weight: 900;
+    }
+    .hints-stat-lbl {
+      font-size: 12px;
+      color: #6b7280;
+      font-weight: 700;
+    }
+    .info-kv {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 1px solid #eceef2;
+      font-size: 14px;
+    }
+    .info-kv:last-child {
+      border-bottom: none;
+    }
+    #hintMap {
+      width: 100%;
+      height: 170px;
+      border-radius: 16px;
+      z-index: 1;
+      margin-top: 8px;
+    }
+
+    /* Settings List */
+    .settings-group {
+      margin: 12px 16px;
+      background: #f7f8fa;
+      border-radius: 22px;
+      overflow: hidden;
+    }
+    .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid #eceef2;
+      background: transparent;
+      border-left: none;
+      border-right: none;
+      border-top: none;
+      width: 100%;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 800;
+      color: #111827;
+    }
+    .settings-row:last-child {
+      border-bottom: none;
+    }
+    .auth-wrap {
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .input-field {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 1.5px solid #e5e7eb;
+      font-size: 15px;
+      font-weight: 700;
+      outline: none;
+      background: #f9fafb;
+    }
+    .input-field:focus {
+      border-color: var(--pink);
+      background: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div id="splash" class="splash-overlay">
+    <img src="/assets/sup_logo.png" alt="sup" />
+    <div style="font-size:30px; font-weight:900;">sup</div>
+    <div class="anon-pill">🕵️ مجهول الهوية 100%</div>
+    <div class="spinner" style="margin-top:8px;"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Auth View -->
+    <div id="authView" class="auth-wrap hidden">
+      <img src="/assets/sup_logo.png" alt="sup" style="width:92px; height:92px; border-radius:24px; box-shadow:0 14px 32px rgba(255,30,120,0.22);" />
+      <h1 style="margin:0; font-size:28px; font-weight:900;">تطبيق sup</h1>
+      <p style="margin:0; color:#6b7280; font-weight:700; text-align:center;">
+        أنشئ رابطك أو سجل دخولك لاستقبال رسائل مجهولة الهوية
+      </p>
+
+      <div style="display:flex; width:100%; background:#f3f4f6; padding:4px; border-radius:999px; gap:4px;">
+        <button id="modeLoginBtn" type="button" class="btn" style="flex:1; padding:10px; background:#fff; color:#111827;">تسجيل الدخول</button>
+        <button id="modeRegisterBtn" type="button" class="btn" style="flex:1; padding:10px; background:transparent; color:#6b7280;">حساب جديد</button>
+      </div>
+
+      <form id="authForm" style="width:100%; display:flex; flex-direction:column; gap:10px;">
+        <input id="authUsername" class="input-field" type="text" placeholder="اسم المستخدم (مثال: ali)" required dir="ltr" />
+        <input id="authPassword" class="input-field" type="password" placeholder="كلمة المرور" required dir="ltr" />
+        <input id="authDisplayName" class="input-field hidden" type="text" placeholder="الاسم الظاهر (اختياري)" />
+        <button id="authSubmitBtn" class="btn btn-grad" type="submit" style="width:100%; margin-top:4px;">دخول</button>
+      </form>
+
+      <a href="/download" class="btn btn-soft" style="width:100%; margin-top:6px;">⬇️ تحميل تطبيق الأندرويد (sup.apk)</a>
+      <a href="/" style="font-size:13px; color:#6b7280; font-weight:700;">العودة للصفحة الرئيسية</a>
+    </div>
+
+    <!-- Main App View -->
+    <div id="mainApp" class="hidden">
+      <header class="top-nav">
+        <button id="gearBtn" class="icon-btn" title="القائمة والإعدادات">⚙️</button>
+
+        <div class="tabs-row">
+          <button id="tabInbox" class="tab-btn active" type="button">INBOX</button>
+          <button id="tabPlay" class="tab-btn" type="button">
+            <span>PLAY</span>
+            <span id="playUnreadDot" class="unread-dot hidden"></span>
+          </button>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:6px;">
+          <a id="adminTopBtn" href="/admin" class="icon-btn hidden" title="لوحة الأدمن">👑</a>
+          <button id="viewsBtn" class="icon-btn hidden" title="Recent Views">👁️</button>
+        </div>
+      </header>
+
+      <!-- INBOX TAB -->
+      <section id="inboxView" class="inbox-body">
+        <div id="carousel" class="carousel-wrap"></div>
+        <div id="carouselDots" class="dots-row"></div>
+
+        <input id="cardPhotoFile" type="file" accept="image/*" class="hidden" />
+        <input id="avatarPhotoFile" type="file" accept="image/*" class="hidden" />
+
+        <div class="step-card">
+          <div class="step-title">الخطوة 1: انسخ رابطك</div>
+          <div id="shareLinkText" class="link-preview"></div>
+          <button id="copyLinkBtn" type="button" class="copy-pill">انسخ الرابط</button>
+        </div>
+
+        <div class="step-card">
+          <div class="step-title">الخطوة 2: شارك الرابط في قصة لك على إنستغرام</div>
+          <button id="shareStoryBtn" type="button" class="btn btn-grad" style="width:100%;">شارك!</button>
+        </div>
+      </section>
+
+      <!-- PLAY TAB -->
+      <section id="playView" class="play-body hidden">
+        <div id="messagesList"></div>
+        <div id="emptyMessages" class="hidden" style="text-align:center; padding:56px 20px; color:#6b7280; font-weight:700;">
+          لا توجد رسائل بعد. شارك رابطك في تبويب INBOX لتلقي رسائل مجهولة! 🎭
+        </div>
+        <button id="getMessagesFloatBtn" class="btn btn-black floating-cta" type="button">تلق رسائل!</button>
+      </section>
+    </div>
+  </div>
+
+  <!-- Gear Action Sheet -->
+  <div id="gearSheet" class="sheet-backdrop hidden">
+    <div class="sheet-panel">
+      <button id="sheetHowToBtn" class="sheet-item" type="button">How to share the link</button>
+      <a id="sheetPreviewLink" href="/app" target="_blank" class="sheet-item">معاينة صفحة الإرسال العامة</a>
+      <button id="sheetSettingsBtn" class="sheet-item" type="button">Settings</button>
+      <a id="sheetAdminBtn" href="/admin" class="sheet-item hidden" style="color:var(--pink);">👑 لوحة تحكم الأدمن</a>
+      <button id="sheetCancelBtn" class="sheet-item" type="button" style="background:#fff; color:#6b7280;">إلغاء</button>
+    </div>
+  </div>
+
+  <!-- Message Detail Modal -->
+  <div id="detailModal" class="modal-screen hidden">
+    <div class="detail-header">
+      <button id="closeDetailBtn" class="icon-btn" type="button">✕</button>
+      <div class="platform-pills">
+        <button type="button" class="platform-pill" data-plat="snap">👻</button>
+        <button type="button" class="platform-pill" data-plat="x">𝕏</button>
+        <button type="button" class="platform-pill active" data-plat="ig">📷</button>
+      </div>
+      <button id="detailReportBtn" class="icon-btn" type="button" title="إبلاغ">⚠️</button>
+    </div>
+
+    <div id="storyCard" class="story-card-box">
+      <div id="storyCardTop" class="story-card-top">أرسل لي رسائل دون الكشف عن هويتك!</div>
+      <div id="storyCardBody" class="story-card-bottom"></div>
+    </div>
+
+    <div class="detail-tools">
+      <button id="detailPhotoBtn" class="tool-circle" type="button" title="تغيير الخلفية">📷</button>
+      <button id="detailColorBtn" class="tool-circle color-wheel" type="button" title="تغيير اللون"></button>
+      <button id="detailDeleteBtn" class="tool-circle" type="button" title="حذف الرسالة">🗑️</button>
+    </div>
+
+    <div class="detail-actions">
+      <button id="seeHintsBtn" class="btn btn-grad hidden" type="button" style="width:100%;">see hints</button>
+      <button id="replyStoryBtn" class="btn btn-black" type="button" style="width:100%;">📷 رد (حفظ ومشاركة كصورة)</button>
+    </div>
+  </div>
+
+  <!-- Sender Hints Modal -->
+  <div id="hintsModal" class="modal-screen hidden" style="z-index:550; padding:16px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+      <button id="closeHintsBtn" class="icon-btn" type="button">✕</button>
+      <div style="display:flex; align-items:center; gap:8px; font-weight:900; font-size:17px;">
+        <span style="background:var(--grad-pro); color:#fff; padding:2px 10px; border-radius:8px; font-size:12px;">PRO</span>
+        <span>Sender Hints</span>
+      </div>
+      <div style="width:40px;"></div>
+    </div>
+
+    <div id="hintsContent"></div>
+  </div>
+
+  <!-- Recent Views Modal -->
+  <div id="viewsModal" class="modal-screen hidden" style="padding:16px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+      <button id="closeViewsBtn" class="icon-btn" type="button">✕</button>
+      <div style="font-weight:900; font-size:18px;">Recent Views</div>
+      <div style="width:40px;"></div>
+    </div>
+    <div id="viewsList" style="flex:1;"></div>
+    <div style="background:#f3f4f6; padding:12px; border-radius:16px; font-size:12px; font-weight:700; color:#4b5563; text-align:center; margin-top:12px;">
+      💡 This viewers list might not include some anonymous viewers
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-screen hidden" style="padding-bottom:32px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 16px;">
+      <button id="closeSettingsBtn" class="icon-btn" type="button">‹</button>
+      <div style="font-weight:900; font-size:18px;">Settings</div>
+      <div style="width:40px;"></div>
+    </div>
+
+    <div style="padding:0 18px; font-size:13px; color:#6b7280; font-weight:800;">Preferences ⭐</div>
+    <div class="settings-group">
+      <div class="settings-row">
+        <span>إشعارات الرسائل الجديدة</span>
+        <input id="setNewMsg" type="checkbox" />
+      </div>
+      <div class="settings-row">
+        <span>رسائل فريق sup (Team sup)</span>
+        <input id="setTeamMsg" type="checkbox" />
+      </div>
+    </div>
+
+    <div style="padding:0 18px; font-size:13px; color:#6b7280; font-weight:800;">Safety controls ⚠️</div>
+    <div class="settings-group">
+      <button id="openHiddenWordsBtn" class="settings-row" type="button">
+        <span>Hidden words (الكلمات المخفية)</span>
+        <span>‹</span>
+      </button>
+      <button id="openBlockedBtn" class="settings-row" type="button">
+        <span>Blocked users (المحظورين)</span>
+        <span>‹</span>
+      </button>
+      <div class="settings-row">
+        <span>Pause my link (إيقاف الرابط مؤقتاً)</span>
+        <input id="setPauseLink" type="checkbox" />
+      </div>
+    </div>
+
+    <div style="padding:0 18px; font-size:13px; color:#6b7280; font-weight:800;">More</div>
+    <div class="settings-group">
+      <a href="/download" class="settings-row" style="text-decoration:none;">
+        <span>تحميل تطبيق الأندرويد (APK)</span>
+        <span>⬇️</span>
+      </a>
+      <button id="logoutBtn" class="settings-row" type="button">
+        <span>تسجيل الخروج</span>
+        <span>🚪</span>
+      </button>
+      <button id="deleteAccountBtn" class="settings-row" type="button" style="color:#ef4444;">
+        <span>Delete account</span>
+        <span>🗑️</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Sub-Sheet for Hidden Words & Blocked Users -->
+  <div id="subSheet" class="sheet-backdrop hidden" style="z-index:650;">
+    <div class="sheet-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 id="subSheetTitle" style="margin:0;"></h3>
+        <button id="closeSubSheetBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <div id="subSheetBody" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const STORY_GRADIENTS = [
+      ['#FF1E78', '#FF7B1C'],
+      ['#2E38C6', '#8338EC'],
+      ['#5E17EB', '#FF2E93'],
+      ['#0EA5E9', '#6366F1'],
+      ['#10B981', '#059669'],
+      ['#111827', '#4B5563']
+    ];
+
+    let authToken = localStorage.getItem('sup_token') || '';
+    let authMode = 'login';
+    let currentUser = null;
+    let templates = [];
+    let messages = [];
+    let activeSlideIdx = 0;
+    let activeMessage = null;
+    let storyGradIdx = 0;
+    let hintMapInstance = null;
+
+    const toastEl = document.getElementById('toast');
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    async function api(url, opts = {}) {
+      const headers = { ...(opts.headers || {}) };
+      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+      if (opts.body && !(opts.body instanceof FormData)) {
+        headers['Content-Type'] = 'application/json';
+      }
+      const res = await fetch(url, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'حدث خطأ');
+      return data;
+    }
+
+    function timeAgo(iso) {
+      const diff = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+      if (diff < 60) return 'منذ لحظات';
+      if (diff < 3600) return `منذ ${Math.floor(diff / 60)} دقيقة`;
+      if (diff < 86400) return `منذ ${Math.floor(diff / 3600)} ساعة`;
+      return `منذ ${Math.floor(diff / 86400)} يوم`;
+    }
+
+    function currentTemplate() {
+      return templates[activeSlideIdx] || templates[0] || { id: 'default', slug: '', prompt: 'أرسل لي رسائل دون الكشف عن هويتك!', gradient: ['#FF1E78', '#FF7B1C'] };
+    }
+
+    function getShareUrl() {
+      if (!currentUser) return '';
+      const t = currentTemplate();
+      const suffix = t.slug ? `/${t.slug}` : '';
+      return `${location.origin}/u/${currentUser.username}${suffix}`;
+    }
+
+    function renderCarousel() {
+      const wrap = document.getElementById('carousel');
+      const dots = document.getElementById('carouselDots');
+      wrap.innerHTML = '';
+      dots.innerHTML = '';
+
+      templates.forEach((t, idx) => {
+        const slide = document.createElement('div');
+        slide.className = 'prompt-slide' + (currentUser.cardPhotoUrl ? ' has-photo' : '');
+        if (currentUser.cardPhotoUrl) {
+          slide.style.backgroundImage = `url(${currentUser.cardPhotoUrl})`;
+        } else {
+          slide.style.background = `linear-gradient(135deg, ${t.gradient[0]}, ${t.gradient[1]})`;
+        }
+
+        const avatarInner = currentUser.avatarUrl
+          ? `<img src="${currentUser.avatarUrl}" alt="avatar" />`
+          : (currentUser.username[0] || 'S').toUpperCase();
+
+        const promptText = currentUser.customPrompts?.[t.id] || t.prompt;
+        slide.innerHTML = `
+          <div class="slide-avatar" title="تغيير الصورة الشخصية">${avatarInner}</div>
+          ${t.badge ? `<div class="slide-badge">${t.badge}</div>` : ''}
+          <div class="slide-text">${promptText}</div>
+          <button class="upload-photo-chip" type="button">🖼️ رفع صورة</button>
+        `;
+
+        slide.querySelector('.slide-avatar').addEventListener('click', () => {
+          document.getElementById('avatarPhotoFile').click();
+        });
+        slide.querySelector('.upload-photo-chip').addEventListener('click', () => {
+          document.getElementById('cardPhotoFile').click();
+        });
+
+        wrap.appendChild(slide);
+
+        const dot = document.createElement('div');
+        dot.className = 'dot-ind' + (idx === activeSlideIdx ? ' active' : '');
+        dot.addEventListener('click', () => {
+          activeSlideIdx = idx;
+          wrap.scrollTo({ left: slide.offsetLeft, behavior: 'smooth' });
+          updateShareCard();
+        });
+        dots.appendChild(dot);
+      });
+
+      updateShareCard();
+    }
+
+    function updateShareCard() {
+      document.getElementById('shareLinkText').textContent = getShareUrl();
+      document.querySelectorAll('.dot-ind').forEach((el, idx) => {
+        el.classList.toggle('active', idx === activeSlideIdx);
+      });
+    }
+
+    document.getElementById('carousel').addEventListener('scroll', (e) => {
+      const el = e.target;
+      if (!el.clientWidth) return;
+      const idx = Math.round(Math.abs(el.scrollLeft) / el.clientWidth);
+      if (idx !== activeSlideIdx && idx >= 0 && idx < templates.length) {
+        activeSlideIdx = idx;
+        updateShareCard();
+      }
+    });
+
+    async function uploadImageFile(file, kind) {
+      const fd = new FormData();
+      fd.append('image', file);
+      fd.append('kind', kind);
+      const data = await api('/api/me/upload', { method: 'POST', body: fd });
+      currentUser = data.user;
+      renderCarousel();
+      showToast('تم رفع الصورة بنجاح');
+    }
+
+    document.getElementById('cardPhotoFile').addEventListener('change', (e) => {
+      if (e.target.files?.[0]) uploadImageFile(e.target.files[0], 'card').catch((err) => showToast(err.message));
+    });
+    document.getElementById('avatarPhotoFile').addEventListener('change', (e) => {
+      if (e.target.files?.[0]) uploadImageFile(e.target.files[0], 'avatar').catch((err) => showToast(err.message));
+    });
+
+    function renderMessages() {
+      const list = document.getElementById('messagesList');
+      const empty = document.getElementById('emptyMessages');
+      const unreadDot = document.getElementById('playUnreadDot');
+
+      const hasUnread = messages.some((m) => !m.isRead);
+      unreadDot.classList.toggle('hidden', !hasUnread);
+
+      if (!messages.length) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      list.innerHTML = '';
+
+      messages.forEach((m) => {
+        const row = document.createElement('div');
+        row.className = 'msg-row';
+        row.innerHTML = `
+          <div class="heart-box ${m.isRead ? 'read' : ''}">💌</div>
+          <div class="msg-preview">
+            <div class="msg-preview-title"></div>
+            <div class="msg-preview-time">${timeAgo(m.sentAt)}</div>
+          </div>
+          <div style="color:#9ca3af; font-weight:900;">‹</div>
+        `;
+        row.querySelector('.msg-preview-title').textContent = m.body;
+        row.addEventListener('click', () => openMessageDetail(m));
+        list.appendChild(row);
+      });
+    }
+
+    async function openMessageDetail(msg) {
+      activeMessage = msg;
+      document.getElementById('storyCardTop').textContent = msg.promptText || 'أرسل لي رسائل دون الكشف عن هويتك!';
+      document.getElementById('storyCardBody').textContent = msg.body;
+      applyStoryGradient();
+      document.getElementById('detailModal').classList.remove('hidden');
+
+      if (!msg.isRead) {
+        msg.isRead = true;
+        renderMessages();
+        api(`/api/messages/${msg.id}/read`, { method: 'POST' }).catch(() => {});
+      }
+    }
+
+    function applyStoryGradient() {
+      const g = STORY_GRADIENTS[storyGradIdx % STORY_GRADIENTS.length];
+      document.getElementById('storyCardTop').style.background = `linear-gradient(135deg, ${g[0]}, ${g[1]})`;
+    }
+
+    document.getElementById('detailColorBtn').addEventListener('click', () => {
+      storyGradIdx = (storyGradIdx + 1) % STORY_GRADIENTS.length;
+      applyStoryGradient();
+    });
+    document.getElementById('detailPhotoBtn').addEventListener('click', () => {
+      storyGradIdx = (storyGradIdx + 1) % STORY_GRADIENTS.length;
+      applyStoryGradient();
+      showToast('تم تغيير تصميم البطاقة');
+    });
+    document.getElementById('closeDetailBtn').addEventListener('click', () => {
+      document.getElementById('detailModal').classList.add('hidden');
+    });
+
+    document.getElementById('detailDeleteBtn').addEventListener('click', async () => {
+      if (!activeMessage) return;
+      try {
+        await api(`/api/messages/${activeMessage.id}`, { method: 'DELETE' });
+        messages = messages.filter((m) => m.id !== activeMessage.id);
+        renderMessages();
+        document.getElementById('detailModal').classList.add('hidden');
+        showToast('تم حذف الرسالة');
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById('detailReportBtn').addEventListener('click', async () => {
+      if (!activeMessage) return;
+      try {
+        await api(`/api/messages/${activeMessage.id}/report`, { method: 'POST', body: JSON.stringify({ reason: 'محتوى غير لائق' }) });
+        showToast('تم إرسال البلاغ للإدارة');
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    function showHintsModal(hints, messageId) {
+      const content = document.getElementById('hintsContent');
+      const stats = hints.stats || { viewsCount: 1, messagesSentToYou: 1, totalMessages: 1, friendsCount: 0 };
+      const sentTime = new Date(hints.capturedAt || Date.now()).toLocaleString('en-GB');
+      content.innerHTML = `
+        <div class="hints-card" style="text-align:center;">
+          <div style="width:68px; height:68px; border-radius:50%; background:#fff; display:grid; place-items:center; margin:0 auto 8px; font-size:32px; box-shadow:0 6px 18px rgba(0,0,0,0.08);">${hints.senderAvatarEmoji || '🎭'}</div>
+          <div style="font-weight:900; font-size:17px; direction:ltr;">${hints.senderHandle}</div>
+          <div class="hints-stats">
+            <div><div class="hints-stat-num">${stats.viewsCount}</div><div class="hints-stat-lbl">Views</div></div>
+            <div><div class="hints-stat-num">${stats.friendsCount}</div><div class="hints-stat-lbl">Friends</div></div>
+            <div><div class="hints-stat-num">${stats.totalMessages}</div><div class="hints-stat-lbl">Messages</div></div>
+          </div>
+        </div>
+
+        <div class="hints-card">
+          <div style="font-weight:900; margin-bottom:6px;">النشاط</div>
+          <div class="info-kv"><span>Sent you ${stats.messagesSentToYou} message(s)</span><span>✉️</span></div>
+          <div class="info-kv"><span>Viewed you ${stats.viewsCount} time(s)</span><span>👁️</span></div>
+        </div>
+
+        <div class="hints-card">
+          <div style="font-weight:900; margin-bottom:4px;">الموقع</div>
+          <div style="font-weight:800; color:#374151; font-size:14px;">📍 ${hints.locationLabel}</div>
+          <div id="hintMap"></div>
+        </div>
+
+        <div class="hints-card">
+          <div style="font-weight:900; margin-bottom:6px;">الهاتف</div>
+          <div class="info-kv"><span>software</span><strong dir="ltr">${hints.software}</strong></div>
+          <div class="info-kv"><span>شركة خدمات الهاتف والإنترنت</span><strong dir="ltr" style="max-width:190px; text-align:left;">${hints.isp}</strong></div>
+          <div class="info-kv"><span>Sent from</span><strong dir="ltr">${hints.sentFrom}</strong></div>
+          <div class="info-kv"><span>وقت الإرسال</span><strong dir="ltr">${sentTime}</strong></div>
+        </div>
+
+        ${messageId ? `
+        <div class="hints-card" style="display:flex; flex-direction:column; gap:8px;">
+          <button id="hintReportAction" class="sheet-item" type="button">⚠️ تقرير المستخدم</button>
+          <button id="hintBlockAction" class="sheet-item" type="button" style="color:#ef4444;">🚫 حظر المستخدم</button>
+        </div>` : ''}
+      `;
+
+      document.getElementById('hintsModal').classList.remove('hidden');
+
+      setTimeout(() => {
+        if (hintMapInstance) {
+          hintMapInstance.remove();
+          hintMapInstance = null;
+        }
+        const lat = Number(hints.lat) || 33.3152;
+        const lon = Number(hints.lon) || 44.3661;
+        if (window.L) {
+          hintMapInstance = L.map('hintMap', { zoomControl: false }).setView([lat, lon], 11);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: 'OSM'
+          }).addTo(hintMapInstance);
+          L.marker([lat, lon]).addTo(hintMapInstance);
+        }
+      }, 60);
+
+      if (messageId) {
+        document.getElementById('hintReportAction').onclick = async () => {
+          await api(`/api/messages/${messageId}/report`, { method: 'POST', body: JSON.stringify({ reason: 'بلاغ من Sender Hints' }) });
+          showToast('تم إرسال البلاغ');
+        };
+        document.getElementById('hintBlockAction').onclick = async () => {
+          await api(`/api/messages/${messageId}/block-sender`, { method: 'POST' });
+          messages = messages.filter((m) => m.id !== messageId);
+          renderMessages();
+          document.getElementById('hintsModal').classList.add('hidden');
+          document.getElementById('detailModal').classList.add('hidden');
+          showToast('تم حظر هذا المرسل');
+        };
+      }
+    }
+
+    document.getElementById('seeHintsBtn').addEventListener('click', async () => {
+      if (!activeMessage) return;
+      const btn = document.getElementById('seeHintsBtn');
+      btn.innerHTML = '<div class="spinner"></div>';
+      try {
+        const res = await api(`/api/messages/${activeMessage.id}/hints`, { method: 'POST' });
+        showHintsModal(res.message.hints, activeMessage.id);
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.textContent = 'see hints';
+      }
+    });
+
+    document.getElementById('closeHintsBtn').addEventListener('click', () => {
+      document.getElementById('hintsModal').classList.add('hidden');
+    });
+
+    document.getElementById('replyStoryBtn').addEventListener('click', async () => {
+      if (!activeMessage) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = 1080;
+      canvas.height = 1350;
+      const ctx = canvas.getContext('2d');
+      const g = STORY_GRADIENTS[storyGradIdx % STORY_GRADIENTS.length];
+      const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1350);
+      bgGrad.addColorStop(0, '#f3f4f6');
+      bgGrad.addColorStop(1, '#e5e7eb');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 1080, 1350);
+
+      // Card
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(110, 320, 860, 620, 56);
+      ctx.fill();
+
+      const headerGrad = ctx.createLinearGradient(110, 320, 970, 540);
+      headerGrad.addColorStop(0, g[0]);
+      headerGrad.addColorStop(1, g[1]);
+      ctx.fillStyle = headerGrad;
+      ctx.beginPath();
+      ctx.roundRect(110, 320, 860, 220, [56, 56, 0, 0]);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 42px Cairo, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(activeMessage.promptText || 'أرسل لي رسائل دون الكشف عن هويتك!', 540, 445, 780);
+
+      ctx.fillStyle = '#111827';
+      ctx.font = 'bold 46px Cairo, sans-serif';
+      const words = activeMessage.body.split(' ');
+      let line = '';
+      let y = 680;
+      for (const w of words) {
+        const test = line + w + ' ';
+        if (ctx.measureText(test).width > 760) {
+          ctx.fillText(line.trim(), 540, y);
+          line = w + ' ';
+          y += 66;
+        } else {
+          line = test;
+        }
+      }
+      if (line.trim()) ctx.fillText(line.trim(), 540, y);
+
+      ctx.fillStyle = '#6b7280';
+      ctx.font = 'bold 34px Cairo, sans-serif';
+      ctx.fillText(`sup · @${currentUser.username}`, 540, 1050);
+
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sup-reply-${Date.now()}.png`;
+      a.click();
+      showToast('تم حفظ بطاقة الرد كصورة لمشاركتها بالستوري!');
+    });
+
+    // Views Modal
+    document.getElementById('viewsBtn').addEventListener('click', async () => {
+      try {
+        const data = await api('/api/views');
+        const list = document.getElementById('viewsList');
+        if (!data.views.length) {
+          list.innerHTML = '<div style="text-align:center; padding:40px; color:#6b7280; font-weight:700;">لا توجد مشاهدات للرابط بعد.</div>';
+        } else {
+          list.innerHTML = '';
+          data.views.forEach((v) => {
+            const row = document.createElement('div');
+            row.className = 'msg-row';
+            row.innerHTML = `
+              <div class="heart-box">${v.avatarEmoji}</div>
+              <div class="msg-preview">
+                <div class="msg-preview-title" dir="ltr" style="text-align:right;">${v.displayTitle}</div>
+                <div class="msg-preview-time">${timeAgo(v.viewedAt)}</div>
+              </div>
+              <div style="color:#9ca3af;">‹</div>
+            `;
+            row.addEventListener('click', () => {
+              if (v.hints) showHintsModal(v.hints, null);
+              else showToast('المرسل مجهول حالياً');
+            });
+            list.appendChild(row);
+          });
+        }
+        document.getElementById('viewsModal').classList.remove('hidden');
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+    document.getElementById('closeViewsBtn').addEventListener('click', () => {
+      document.getElementById('viewsModal').classList.add('hidden');
+    });
+
+    // Tabs
+    function switchTab(tab) {
+      const isInbox = tab === 'inbox';
+      document.getElementById('tabInbox').classList.toggle('active', isInbox);
+      document.getElementById('tabPlay').classList.toggle('active', !isInbox);
+      document.getElementById('inboxView').classList.toggle('hidden', !isInbox);
+      document.getElementById('playView').classList.toggle('hidden', isInbox);
+      if (!isInbox) loadMessages();
+    }
+    document.getElementById('tabInbox').addEventListener('click', () => switchTab('inbox'));
+    document.getElementById('tabPlay').addEventListener('click', () => switchTab('play'));
+    document.getElementById('getMessagesFloatBtn').addEventListener('click', () => switchTab('inbox'));
+
+    // Copy & Share
+    document.getElementById('copyLinkBtn').addEventListener('click', async () => {
+      const url = getShareUrl();
+      await navigator.clipboard.writeText(url).catch(() => {});
+      showToast('تم نسخ رابطك السري!');
+    });
+
+    document.getElementById('shareStoryBtn').addEventListener('click', async () => {
+      const url = getShareUrl();
+      if (navigator.share) {
+        navigator.share({
+          title: 'أرسل لي رسالة مجهولة عبر sup',
+          text: currentTemplate().prompt,
+          url
+        }).catch(() => {});
+      } else {
+        await navigator.clipboard.writeText(url).catch(() => {});
+        showToast('تم نسخ الرابط، ألصقه الآن في ستوري إنستغرام!');
+      }
+    });
+
+    // Gear & Settings
+    document.getElementById('gearBtn').addEventListener('click', () => {
+      document.getElementById('gearSheet').classList.remove('hidden');
+    });
+    document.getElementById('sheetCancelBtn').addEventListener('click', () => {
+      document.getElementById('gearSheet').classList.add('hidden');
+    });
+    document.getElementById('sheetHowToBtn').addEventListener('click', () => {
+      document.getElementById('gearSheet').classList.add('hidden');
+      showToast('انسخ رابطك ثم ألصقه في ستوري إنستغرام عبر ملصق Link!');
+    });
+    document.getElementById('sheetSettingsBtn').addEventListener('click', () => {
+      document.getElementById('gearSheet').classList.add('hidden');
+      document.getElementById('setNewMsg').checked = Boolean(currentUser.settings?.newMessages);
+      document.getElementById('setTeamMsg').checked = Boolean(currentUser.settings?.teamMessages);
+      document.getElementById('setPauseLink').checked = Boolean(currentUser.isPaused);
+      document.getElementById('settingsModal').classList.remove('hidden');
+    });
+    document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+      document.getElementById('settingsModal').classList.add('hidden');
+    });
+
+    document.getElementById('setPauseLink').addEventListener('change', async (e) => {
+      const data = await api('/api/me', { method: 'PATCH', body: JSON.stringify({ isPaused: e.target.checked }) });
+      currentUser = data.user;
+      showToast(currentUser.isPaused ? 'تم إيقاف الرابط مؤقتاً' : 'تم إعادة تفعيل الرابط');
+    });
+    document.getElementById('setNewMsg').addEventListener('change', async (e) => {
+      const data = await api('/api/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ settings: { newMessages: e.target.checked } })
+      });
+      currentUser = data.user;
+    });
+    document.getElementById('setTeamMsg').addEventListener('change', async (e) => {
+      const data = await api('/api/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ settings: { teamMessages: e.target.checked } })
+      });
+      currentUser = data.user;
+    });
+
+    document.getElementById('openHiddenWordsBtn').addEventListener('click', () => {
+      document.getElementById('subSheetTitle').textContent = 'Hidden words';
+      const renderWords = () => {
+        const words = currentUser.hiddenWords || [];
+        document.getElementById('subSheetBody').innerHTML = `
+          <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <input id="newHiddenWord" class="input-field" placeholder="أضف كلمة أو إيموجي لحجبه..." />
+            <button id="addWordBtn" class="btn btn-black" type="button">Add</button>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            ${words.length ? words.map((w, i) => `<span class="anon-pill" style="background:#f3f4f6; color:#111827;">${w} <button data-idx="${i}" style="border:none; background:transparent; cursor:pointer; font-weight:900;">✕</button></span>`).join('') : '<div style="color:#6b7280; font-weight:700;">لا توجد كلمات مخفية حالياً.</div>'}
+          </div>
+        `;
+        document.getElementById('addWordBtn').onclick = async () => {
+          const val = document.getElementById('newHiddenWord').value.trim();
+          if (!val) return;
+          const next = Array.from(new Set([...(currentUser.hiddenWords || []), val]));
+          const d = await api('/api/me', { method: 'PATCH', body: JSON.stringify({ hiddenWords: next }) });
+          currentUser = d.user;
+          renderWords();
+        };
+        document.querySelectorAll('#subSheetBody [data-idx]').forEach((btn) => {
+          btn.onclick = async () => {
+            const idx = Number(btn.getAttribute('data-idx'));
+            const next = (currentUser.hiddenWords || []).filter((_, i) => i !== idx);
+            const d = await api('/api/me', { method: 'PATCH', body: JSON.stringify({ hiddenWords: next }) });
+            currentUser = d.user;
+            renderWords();
+          };
+        });
+      };
+      renderWords();
+      document.getElementById('subSheet').classList.remove('hidden');
+    });
+
+    document.getElementById('openBlockedBtn').addEventListener('click', () => {
+      document.getElementById('subSheetTitle').textContent = 'Blocked users';
+      const renderBlocked = () => {
+        const list = currentUser.blockedSenders || [];
+        document.getElementById('subSheetBody').innerHTML = list.length
+          ? list.map((b, i) => `<div class="info-kv"><span dir="ltr">${b}</span><button data-bidx="${i}" class="btn btn-soft" style="padding:6px 14px; font-size:12px;">فك الحظر</button></div>`).join('')
+          : '<div style="text-align:center; padding:24px; color:#6b7280; font-weight:700;">No blocked users</div>';
+        document.querySelectorAll('#subSheetBody [data-bidx]').forEach((btn) => {
+          btn.onclick = async () => {
+            const idx = Number(btn.getAttribute('data-bidx'));
+            const next = (currentUser.blockedSenders || []).filter((_, i) => i !== idx);
+            const d = await api('/api/me', { method: 'PATCH', body: JSON.stringify({ blockedSenders: next }) });
+            currentUser = d.user;
+            renderBlocked();
+          };
+        });
+      };
+      renderBlocked();
+      document.getElementById('subSheet').classList.remove('hidden');
+    });
+
+    document.getElementById('closeSubSheetBtn').addEventListener('click', () => {
+      document.getElementById('subSheet').classList.add('hidden');
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem('sup_token');
+      authToken = '';
+      currentUser = null;
+      document.getElementById('settingsModal').classList.add('hidden');
+      document.getElementById('mainApp').classList.add('hidden');
+      document.getElementById('authView').classList.remove('hidden');
+    });
+
+    document.getElementById('deleteAccountBtn').addEventListener('click', async () => {
+      if (!confirm('هل أنت متأكد من حذف حسابك بالكامل؟')) return;
+      try {
+        await api('/api/me', { method: 'DELETE' });
+        document.getElementById('logoutBtn').click();
+        showToast('تم حذف الحساب');
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    // Auth Form
+    document.getElementById('modeLoginBtn').addEventListener('click', () => {
+      authMode = 'login';
+      document.getElementById('modeLoginBtn').style.background = '#fff';
+      document.getElementById('modeLoginBtn').style.color = '#111827';
+      document.getElementById('modeRegisterBtn').style.background = 'transparent';
+      document.getElementById('modeRegisterBtn').style.color = '#6b7280';
+      document.getElementById('authDisplayName').classList.add('hidden');
+      document.getElementById('authSubmitBtn').textContent = 'دخول';
+    });
+    document.getElementById('modeRegisterBtn').addEventListener('click', () => {
+      authMode = 'register';
+      document.getElementById('modeRegisterBtn').style.background = '#fff';
+      document.getElementById('modeRegisterBtn').style.color = '#111827';
+      document.getElementById('modeLoginBtn').style.background = 'transparent';
+      document.getElementById('modeLoginBtn').style.color = '#6b7280';
+      document.getElementById('authDisplayName').classList.remove('hidden');
+      document.getElementById('authSubmitBtn').textContent = 'إنشاء حساب';
+    });
+
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('authUsername').value.trim();
+      const password = document.getElementById('authPassword').value;
+      const displayName = document.getElementById('authDisplayName').value.trim();
+      try {
+        const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+        const res = await api(endpoint, {
+          method: 'POST',
+          body: JSON.stringify({ username, password, displayName })
+        });
+        authToken = res.token;
+        localStorage.setItem('sup_token', authToken);
+        await bootSession();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    async function loadMessages() {
+      const data = await api('/api/messages');
+      messages = data.messages || [];
+      renderMessages();
+    }
+
+    async function bootSession() {
+      if (!authToken) {
+        document.getElementById('authView').classList.remove('hidden');
+        document.getElementById('mainApp').classList.add('hidden');
+        return;
+      }
+      try {
+        const data = await api('/api/me');
+        currentUser = data.user;
+        templates = data.templates || [];
+        document.getElementById('authView').classList.add('hidden');
+        document.getElementById('mainApp').classList.remove('hidden');
+
+        const isAdmin = currentUser.role === 'admin';
+        document.getElementById('adminTopBtn').classList.toggle('hidden', !isAdmin);
+        document.getElementById('sheetAdminBtn').classList.toggle('hidden', !isAdmin);
+        document.getElementById('viewsBtn').classList.toggle('hidden', !isAdmin);
+        document.getElementById('seeHintsBtn').classList.toggle('hidden', !isAdmin);
+        document.getElementById('sheetPreviewLink').href = `/u/${currentUser.username}`;
+
+        renderCarousel();
+        await loadMessages();
+      } catch {
+        localStorage.removeItem('sup_token');
+        authToken = '';
+        document.getElementById('authView').classList.remove('hidden');
+        document.getElementById('mainApp').classList.add('hidden');
+      }
+    }
+
+    (async () => {
+      await bootSession();
+      setTimeout(() => document.getElementById('splash').classList.add('done'), 450);
+    })();
+  </script>
+</body>
+</html>

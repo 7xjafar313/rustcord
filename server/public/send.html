@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sup — أرسل رسالة مجهولة الهوية</title>
+  <meta property="og:title" content="أرسل لي رسالة مجهولة عبر sup 🎭" />
+  <meta property="og:description" content="لن يعرف أحد هويتك! اكتب رسالتك السرية الآن." />
+  <link rel="icon" type="image/png" href="/assets/sup_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/styles.css" />
+  <style>
+    body {
+      min-height: 100dvh;
+      background: var(--grad);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 14px 40px;
+    }
+    .sender-wrap {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .top-brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      color: #fff;
+    }
+    .brand-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      font-size: 18px;
+      color: #fff;
+      text-decoration: none;
+    }
+    .brand-chip img {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 2px solid rgba(255, 255, 255, 0.5);
+    }
+    .msg-card {
+      width: 100%;
+      background: #ffffff;
+      border-radius: 28px;
+      overflow: hidden;
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.22);
+    }
+    .msg-card-head {
+      padding: 18px 18px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #ffffff;
+      border-bottom: 1px solid #f1f2f4;
+      position: relative;
+      background-size: cover;
+      background-position: center;
+    }
+    .msg-card-head.has-photo::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.52);
+    }
+    .msg-card-head > * {
+      position: relative;
+      z-index: 1;
+    }
+    .msg-card-head.has-photo .u-name,
+    .msg-card-head.has-photo .u-prompt {
+      color: #ffffff !important;
+    }
+    .avatar-circle {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--grad);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      font-weight: 900;
+      flex-shrink: 0;
+      overflow: hidden;
+      border: 2px solid #fff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+    }
+    .avatar-circle img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .u-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #6b7280;
+      direction: ltr;
+      text-align: right;
+    }
+    .u-prompt {
+      font-size: 16px;
+      font-weight: 800;
+      color: #111827;
+      margin-top: 2px;
+      line-height: 1.4;
+    }
+    .msg-body-box {
+      position: relative;
+      padding: 14px 16px 46px;
+      background: rgba(255, 255, 255, 0.9);
+    }
+    .msg-textarea {
+      width: 100%;
+      min-height: 128px;
+      border: none;
+      outline: none;
+      resize: none;
+      font-size: 18px;
+      font-weight: 700;
+      color: #111827;
+      background: transparent;
+      line-height: 1.6;
+    }
+    .msg-textarea::placeholder {
+      color: #9ca3af;
+      font-weight: 600;
+    }
+    .dice-btn {
+      position: absolute;
+      bottom: 12px;
+      left: 14px;
+      background: #f3f4f6;
+      border: none;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #111827;
+    }
+    .char-count {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      font-size: 12px;
+      color: #9ca3af;
+      font-weight: 700;
+    }
+    .anon-guarantee {
+      color: rgba(255, 255, 255, 0.96);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .send-btn {
+      width: 100%;
+      padding: 16px;
+      font-size: 17px;
+    }
+    .success-box {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.97);
+      color: #111827;
+      border-radius: 28px;
+      padding: 28px 20px;
+      text-align: center;
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.22);
+    }
+    .success-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: var(--grad);
+      color: #fff;
+      font-size: 32px;
+      display: grid;
+      place-items: center;
+      margin: 0 auto 12px;
+    }
+    .bottom-cta {
+      width: 100%;
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cta-sub {
+      text-align: center;
+      color: rgba(255, 255, 255, 0.92);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .paused-box {
+      padding: 28px 18px;
+      text-align: center;
+      font-weight: 800;
+      color: #ef4444;
+    }
+  </style>
+</head>
+<body>
+  <div class="sender-wrap">
+    <div class="top-brand">
+      <a href="/" class="brand-chip">
+        <img src="/assets/sup_logo.png" alt="sup" />
+        <span>sup</span>
+      </a>
+      <div class="anon-pill">
+        <span>🕵️</span>
+        <span>مجهول الهوية 100%</span>
+      </div>
+    </div>
+
+    <div id="loadingBox" style="margin-top:40px; text-align:center; color:#fff;">
+      <div class="spinner" style="margin:0 auto 10px;"></div>
+      <div style="font-weight:800;">جاري تحميل البطاقة...</div>
+    </div>
+
+    <div id="errorBox" class="success-box hidden">
+      <div class="success-icon">⚠️</div>
+      <h2 style="margin:0 0 8px;">الرابط غير موجود</h2>
+      <p id="errorText" style="color:#6b7280; margin:0 0 18px;">تأكد من كتابة الرابط بشكل صحيح.</p>
+      <a href="/app" class="btn btn-grad" style="width:100%;">أنشئ رابطك الخاص على sup</a>
+    </div>
+
+    <div id="composerArea" class="hidden" style="width:100%; display:flex; flex-direction:column; align-items:center; gap:14px;">
+      <div class="msg-card">
+        <div id="cardHead" class="msg-card-head">
+          <div id="avatarBox" class="avatar-circle">🎭</div>
+          <div style="flex:1;">
+            <div id="targetHandle" class="u-name">@username</div>
+            <div id="targetPrompt" class="u-prompt">أرسل لي رسائل دون الكشف عن هويتك!</div>
+          </div>
+        </div>
+
+        <div id="pausedBanner" class="paused-box hidden">
+          ⏸️ قام صاحب الحساب بإيقاف استقبال الرسائل مؤقتاً.
+        </div>
+
+        <div id="inputSection" class="msg-body-box">
+          <textarea
+            id="messageInput"
+            class="msg-textarea"
+            maxlength="600"
+            placeholder="اكتب رسالتك المجهولة هنا... لن يعرف أحد من أنت 🤫"
+          ></textarea>
+          <span id="charCount" class="char-count">0 / 600</span>
+          <button id="diceBtn" type="button" class="dice-btn">🎲 سؤال عشوائي</button>
+        </div>
+      </div>
+
+      <div class="anon-guarantee">
+        <span>🔒</span>
+        <span>تشفير مجهول الهوية · لا يظهر اسمك أو حسابك أبداً</span>
+      </div>
+
+      <button id="sendBtn" class="btn btn-black send-btn" type="button">
+        <span>إرسال رسالة مجهولة!</span>
+      </button>
+    </div>
+
+    <div id="successArea" class="success-box hidden">
+      <div class="success-icon">🎭</div>
+      <h2 style="margin:0 0 6px;">تم الإرسال بسرية تامة!</h2>
+      <p style="color:#6b7280; margin:0 0 18px; font-weight:600;">
+        وصلت رسالتك الآن بدون كشف هويتك نهائياً.
+      </p>
+      <button id="sendAnotherBtn" class="btn btn-black" style="width:100%; margin-bottom:10px;">
+        أرسل رسالة أخرى
+      </button>
+      <a id="downloadFromSuccess" href="/download" class="btn btn-grad" style="width:100%;">
+        ⬇️ حمّل تطبيق sup الآن
+      </a>
+    </div>
+
+    <div class="bottom-cta">
+      <div class="cta-sub">👇 تقدر تسوي رابط مثله وتستقبل رسائل مجهولة</div>
+      <a href="/app" class="btn btn-soft" style="width:100%; background:rgba(255,255,255,0.92);">
+        🎭 احصل على رسائلك المجهولة!
+      </a>
+      <a id="downloadBottomBtn" href="/download" class="btn" style="width:100%; background:rgba(17,24,39,0.28); color:#fff; border:1px solid rgba(255,255,255,0.35);">
+        ⬇️ تحميل تطبيق sup للأندرويد (APK)
+      </a>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const toastEl = document.getElementById('toast');
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    function parseRoute() {
+      const parts = location.pathname.split('/').filter(Boolean);
+      let username = '';
+      let template = '';
+      if (parts[0] === 'u') {
+        username = (parts[1] || '').replace(/^@/, '');
+        template = parts[2] || '';
+      } else {
+        username = (parts[0] || '').replace(/^@/, '');
+        template = parts[1] || '';
+      }
+      const qTemplate = new URLSearchParams(location.search).get('t');
+      return { username, template: qTemplate || template };
+    }
+
+    let profileData = null;
+    const route = parseRoute();
+
+    async function loadProfile() {
+      const loadingBox = document.getElementById('loadingBox');
+      const errorBox = document.getElementById('errorBox');
+      const composerArea = document.getElementById('composerArea');
+      try {
+        const q = route.template ? `?t=${encodeURIComponent(route.template)}` : '';
+        const res = await fetch(`/api/public/profile/${encodeURIComponent(route.username)}${q}`);
+        const data = await res.json();
+        loadingBox.classList.add('hidden');
+        if (!res.ok) {
+          document.getElementById('errorText').textContent = data.error || 'الرابط غير متوفر';
+          errorBox.classList.remove('hidden');
+          return;
+        }
+        profileData = data;
+        if (data.template?.gradient?.length >= 2) {
+          document.body.style.background = `linear-gradient(135deg, ${data.template.gradient[0]} 0%, ${data.template.gradient[1]} 100%)`;
+        }
+        document.getElementById('targetHandle').textContent = `@${data.username}`;
+        document.getElementById('targetPrompt').textContent = data.promptText;
+        document.title = `أرسل لـ @${data.username} — sup`;
+
+        const avatarBox = document.getElementById('avatarBox');
+        if (data.avatarUrl) {
+          avatarBox.innerHTML = `<img src="${data.avatarUrl}" alt="avatar" />`;
+        } else {
+          avatarBox.textContent = (data.username[0] || 'S').toUpperCase();
+        }
+
+        const cardHead = document.getElementById('cardHead');
+        if (data.cardPhotoUrl) {
+          cardHead.style.backgroundImage = `url(${data.cardPhotoUrl})`;
+          cardHead.classList.add('has-photo');
+        }
+
+        if (data.isPaused) {
+          document.getElementById('pausedBanner').classList.remove('hidden');
+          document.getElementById('inputSection').classList.add('hidden');
+          document.getElementById('sendBtn').classList.add('hidden');
+        }
+
+        if (data.downloadUrl) {
+          document.getElementById('downloadFromSuccess').href = data.downloadUrl;
+          document.getElementById('downloadBottomBtn').href = data.downloadUrl;
+        }
+
+        composerArea.classList.remove('hidden');
+      } catch (err) {
+        loadingBox.classList.add('hidden');
+        errorBox.classList.remove('hidden');
+      }
+    }
+
+    const input = document.getElementById('messageInput');
+    const charCount = document.getElementById('charCount');
+    input.addEventListener('input', () => {
+      charCount.textContent = `${input.value.length} / 600`;
+    });
+
+    document.getElementById('diceBtn').addEventListener('click', () => {
+      const list = profileData?.randomQuestions || ['شنو رأيك فيني بصراحة؟ 🤫'];
+      const pick = list[Math.floor(Math.random() * list.length)];
+      input.value = pick;
+      charCount.textContent = `${input.value.length} / 600`;
+      input.focus();
+    });
+
+    const sendBtn = document.getElementById('sendBtn');
+    sendBtn.addEventListener('click', async () => {
+      const body = input.value.trim();
+      if (!body) {
+        showToast('اكتب رسالتك المجهولة أولاً!');
+        input.focus();
+        return;
+      }
+      sendBtn.disabled = true;
+      sendBtn.innerHTML = '<div class="spinner"></div>';
+      try {
+        const res = await fetch(`/api/public/profile/${encodeURIComponent(route.username)}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            body,
+            templateId: profileData?.template?.id || 'default',
+            promptText: profileData?.promptText
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || 'تعذر الإرسال');
+          return;
+        }
+        input.value = '';
+        charCount.textContent = '0 / 600';
+        document.getElementById('composerArea').classList.add('hidden');
+        document.getElementById('successArea').classList.remove('hidden');
+      } catch {
+        showToast('فشل الاتصال بالسيرفر');
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.innerHTML = '<span>إرسال رسالة مجهولة!</span>';
+      }
+    });
+
+    document.getElementById('sendAnotherBtn').addEventListener('click', () => {
+      document.getElementById('successArea').classList.add('hidden');
+      document.getElementById('composerArea').classList.remove('hidden');
+      input.focus();
+    });
+
+    loadProfile();
+  </script>
+</body>
+</html>

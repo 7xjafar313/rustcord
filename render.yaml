@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: sup-anonymous-app
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_USERNAME
+        value: "1"
+      - key: ADMIN_PASSWORD
+        value: "123112233"
+      # Optional: paste your Firebase Service Account JSON to persist data in Firebase Firestore (Free Spark Plan)
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false

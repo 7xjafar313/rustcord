@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sup — لوحة تحكم الأدمن</title>
+  <link rel="icon" type="image/png" href="/assets/sup_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/styles.css" />
+  <style>
+    body {
+      background: #f3f4f8;
+      padding-bottom: 48px;
+    }
+    .admin-wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 20px 16px;
+    }
+    .admin-header {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: #ffffff;
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .stat-val {
+      font-size: 26px;
+      font-weight: 900;
+      margin-top: 4px;
+    }
+    .stat-lbl {
+      font-size: 13px;
+      color: #6b7280;
+      font-weight: 700;
+    }
+    .panel-card {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+    .tabs-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .tab-pill {
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: none;
+      background: #ffffff;
+      color: #374151;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    }
+    .tab-pill.active {
+      background: var(--grad);
+      color: #ffffff;
+    }
+    .input-ctrl {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1.5px solid #e5e7eb;
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+    .tbl-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th,
+    td {
+      padding: 11px 10px;
+      border-bottom: 1px solid #eef0f4;
+      text-align: right;
+      vertical-align: middle;
+    }
+    th {
+      color: #6b7280;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .badge-pro {
+      background: #fae8ff;
+      color: #9333ea;
+    }
+    .badge-ban {
+      background: #fee2e2;
+      color: #dc2626;
+    }
+    .badge-ok {
+      background: #dcfce7;
+      color: #16a34a;
+    }
+    .sm-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-left: 4px;
+      background: #f3f4f6;
+    }
+  </style>
+</head>
+<body>
+  <div class="admin-wrap">
+    <!-- Login Box -->
+    <div id="loginCard" class="panel-card" style="max-width:420px; margin:60px auto; text-align:center;">
+      <img src="/assets/sup_logo.png" alt="sup" style="width:82px; height:82px; border-radius:22px; margin-bottom:10px;" />
+      <h2 style="margin:0 0 6px;">لوحة تحكم الأدمن — sup</h2>
+      <p style="margin:0 0 18px; color:#6b7280; font-weight:700; font-size:14px;">
+        سجل الدخول بحساب الأدمن للوصول لإعدادات التحميل والمستخدمين والرسائل
+      </p>
+      <form id="adminLoginForm" style="display:flex; flex-direction:column; gap:10px;">
+        <input id="adminUser" class="input-ctrl" type="text" placeholder="اسم مستخدم الأدمن" required dir="ltr" />
+        <input id="adminPass" class="input-ctrl" type="password" placeholder="كلمة المرور" required dir="ltr" />
+        <button class="btn btn-grad" type="submit" style="width:100%; margin-top:6px;">دخول الأدمن</button>
+      </form>
+      <div style="margin-top:14px;">
+        <a href="/app" style="color:#6b7280; font-weight:700; font-size:13px;">العودة لتطبيق الويب</a>
+      </div>
+    </div>
+
+    <!-- Admin Dashboard -->
+    <div id="dashArea" class="hidden">
+      <header class="admin-header">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <img src="/assets/sup_logo.png" alt="sup" style="width:46px; height:46px; border-radius:14px;" />
+          <div>
+            <h2 style="margin:0; font-size:20px;">لوحة تحكم sup (الأدمن)</h2>
+            <div id="storageInfo" style="font-size:12px; color:#6b7280; font-weight:700;"></div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a href="/app" class="btn btn-soft" style="padding:10px 16px; font-size:13px;">فتح التطبيق</a>
+          <a href="/" class="btn btn-soft" style="padding:10px 16px; font-size:13px;">صفحة التحميل</a>
+          <button id="adminLogoutBtn" class="btn btn-black" style="padding:10px 16px; font-size:13px;" type="button">خروج</button>
+        </div>
+      </header>
+
+      <div id="statsGrid" class="stats-grid"></div>
+
+      <div class="tabs-bar">
+        <button class="tab-pill active" data-tab="config">⚙️ إعدادات MediaFire والتطبيق</button>
+        <button class="tab-pill" data-tab="users">👥 المستخدمين</button>
+        <button class="tab-pill" data-tab="messages">💌 جميع الرسائل والتلميحات</button>
+        <button class="tab-pill" data-tab="reports">⚠️ البلاغات</button>
+        <button class="tab-pill" data-tab="broadcast">📢 إرسال رسالة عامة</button>
+      </div>
+
+      <!-- Config Tab -->
+      <section id="tab-config" class="panel-card">
+        <h3 style="margin-top:0;">إعدادات التحميل والرابط العام</h3>
+        <form id="configForm" style="display:flex; flex-direction:column; gap:12px;">
+          <label style="font-weight:800; font-size:14px;">
+            رابط تحميل التطبيق المباشر (MediaFire URL):
+            <input id="cfgMediafire" class="input-ctrl" type="url" placeholder="https://www.mediafire.com/file/..." dir="ltr" />
+            <small style="color:#6b7280; font-weight:600;">عند وضع رابط MediaFire هنا، أي شخص يضغط زر "تحميل التطبيق" في الموقع أو بعد الإرسال سينتقل لتحميل ملفك مباشرة.</small>
+          </label>
+          <label style="font-weight:800; font-size:14px;">
+            الدومين العام المخصص (مثال: رابط Render الخاص بك):
+            <input id="cfgBaseUrl" class="input-ctrl" type="text" placeholder="https://your-app.onrender.com" dir="ltr" />
+          </label>
+          <label style="font-weight:800; font-size:14px;">
+            نص الإعلان الترحيبي:
+            <input id="cfgAnnouncement" class="input-ctrl" type="text" />
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; font-weight:800; font-size:14px;">
+            <input id="cfgDefaultPro" type="checkbox" />
+            <span>تفعيل Sender Hints (PRO) تلقائياً للمستخدمين الجدد</span>
+          </label>
+          <button class="btn btn-grad" type="submit" style="align-self:flex-start;">حفظ الإعدادات</button>
+        </form>
+      </section>
+
+      <!-- Users Tab -->
+      <section id="tab-users" class="panel-card hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; flex-wrap:wrap;">
+          <h3 style="margin:0;">إدارة الحسابات</h3>
+          <input id="userSearch" class="input-ctrl" style="max-width:260px; margin:0;" placeholder="بحث باليوزر..." />
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>اليوزر</th>
+                <th>الدور</th>
+                <th>الحالة</th>
+                <th>الرسائل</th>
+                <th>تاريخ التسجيل</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="usersTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Messages Tab -->
+      <section id="tab-messages" class="panel-card hidden">
+        <h3 style="margin-top:0;">سجل الرسائل وبيانات المرسل (Sender Hints)</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>المستلم</th>
+                <th>الرسالة</th>
+                <th>معرف المرسل</th>
+                <th>الموقع وISP</th>
+                <th>الجهاز &amp; IP</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="messagesTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Reports Tab -->
+      <section id="tab-reports" class="panel-card hidden">
+        <h3 style="margin-top:0;">البلاغات الواردة</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>المبلغ</th>
+                <th>الرسالة</th>
+                <th>المرسل</th>
+                <th>السبب</th>
+                <th>الحالة</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="reportsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Broadcast Tab -->
+      <section id="tab-broadcast" class="panel-card hidden">
+        <h3 style="margin-top:0;">إرسال رسالة من فريق sup</h3>
+        <form id="broadcastForm" style="display:flex; flex-direction:column; gap:12px; max-width:520px;">
+          <label style="font-weight:800; font-size:14px;">
+            اسم المستخدم المستهدف (اتركه فارغاً للإرسال للجميع):
+            <input id="bcTarget" class="input-ctrl" type="text" placeholder="الكل" dir="ltr" />
+          </label>
+          <label style="font-weight:800; font-size:14px;">
+            نص الرسالة:
+            <textarea id="bcBody" class="input-ctrl" rows="4" required placeholder="اكتب رسالتك للمستخدمين..."></textarea>
+          </label>
+          <button class="btn btn-black" type="submit" style="align-self:flex-start;">إرسال الآن</button>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let token = localStorage.getItem('sup_token') || '';
+    let usersCache = [];
+
+    const toastEl = document.getElementById('toast');
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    async function api(url, opts = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(url, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'خطأ في الخادم');
+      return data;
+    }
+
+    document.querySelectorAll('.tab-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const t = btn.getAttribute('data-tab');
+        ['config', 'users', 'messages', 'reports', 'broadcast'].forEach((name) => {
+          document.getElementById(`tab-${name}`).classList.toggle('hidden', name !== t);
+        });
+      });
+    });
+
+    async function loadDashboard() {
+      const ov = await api('/api/admin/overview');
+      const s = ov.stats;
+      document.getElementById('storageInfo').textContent =
+        s.storageMode === 'firebase'
+          ? '🔥 متصل بقاعدة بيانات Firebase Firestore'
+          : '💾 وضع التشغيل المحلي (Local JSON Store)';
+
+      document.getElementById('statsGrid').innerHTML = `
+        <div class="stat-card"><div class="stat-lbl">إجمالي المستخدمين</div><div class="stat-val">${s.totalUsers}</div></div>
+        <div class="stat-card"><div class="stat-lbl">حسابات PRO</div><div class="stat-val">${s.proUsers}</div></div>
+        <div class="stat-card"><div class="stat-lbl">إجمالي الرسائل</div><div class="stat-val">${s.totalMessages}</div></div>
+        <div class="stat-card"><div class="stat-lbl">المشاهدات المسجلة</div><div class="stat-val">${s.totalViews}</div></div>
+        <div class="stat-card"><div class="stat-lbl">البلاغات المفتوحة</div><div class="stat-val">${s.openReports}</div></div>
+      `;
+
+      const c = ov.appConfig;
+      document.getElementById('cfgMediafire').value = c.mediafireUrl || '';
+      document.getElementById('cfgBaseUrl').value = c.publicBaseUrl || '';
+      document.getElementById('cfgAnnouncement').value = c.announcementText || '';
+      document.getElementById('cfgDefaultPro').checked = Boolean(c.defaultProForNewUsers);
+
+      const uData = await api('/api/admin/users');
+      usersCache = uData.users || [];
+      renderUsersTable();
+
+      const mData = await api('/api/admin/messages');
+      renderMessagesTable(mData.messages || []);
+
+      const rData = await api('/api/admin/reports');
+      renderReportsTable(rData.reports || []);
+    }
+
+    function renderUsersTable() {
+      const q = document.getElementById('userSearch').value.trim().toLowerCase();
+      const filtered = usersCache.filter((u) => !q || u.usernameLower.includes(q));
+      const tbody = document.getElementById('usersTbody');
+      tbody.innerHTML = '';
+      filtered.forEach((u) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><a href="/u/${u.username}" target="_blank" style="font-weight:800;" dir="ltr">@${u.username}</a></td>
+          <td>${u.role === 'admin' ? '<span class="badge badge-pro">ADMIN</span>' : 'مستخدم'}</td>
+          <td>
+            ${u.isBanned ? '<span class="badge badge-ban">محظور</span>' : '<span class="badge badge-ok">نشط</span>'}
+            ${u.isPro ? '<span class="badge badge-pro">PRO</span>' : ''}
+          </td>
+          <td>${u.messageCount || 0}</td>
+          <td dir="ltr">${new Date(u.createdAt).toLocaleDateString('en-GB')}</td>
+          <td>
+            <button class="sm-btn" data-act="pro">${u.isPro ? 'إلغاء PRO' : 'تفعيل PRO'}</button>
+            ${u.username !== '1' ? `<button class="sm-btn" data-act="ban">${u.isBanned ? 'فك الحظر' : 'حظر'}</button>` : ''}
+            ${u.username !== '1' ? `<button class="sm-btn" data-act="del" style="color:#dc2626;">حذف</button>` : ''}
+          </td>
+        `;
+        tr.querySelector('[data-act="pro"]').onclick = async () => {
+          await api(`/api/admin/users/${u.username}`, { method: 'PATCH', body: JSON.stringify({ isPro: !u.isPro }) });
+          showToast('تم تحديث صلاحية PRO');
+          loadDashboard();
+        };
+        const banBtn = tr.querySelector('[data-act="ban"]');
+        if (banBtn) {
+          banBtn.onclick = async () => {
+            await api(`/api/admin/users/${u.username}`, { method: 'PATCH', body: JSON.stringify({ isBanned: !u.isBanned }) });
+            showToast('تم تحديث حالة الحظر');
+            loadDashboard();
+          };
+        }
+        const delBtn = tr.querySelector('[data-act="del"]');
+        if (delBtn) {
+          delBtn.onclick = async () => {
+            if (!confirm(`حذف @${u.username}؟`)) return;
+            await api(`/api/admin/users/${u.username}`, { method: 'DELETE' });
+            showToast('تم حذف المستخدم');
+            loadDashboard();
+          };
+        }
+        tbody.appendChild(tr);
+      });
+    }
+    document.getElementById('userSearch').addEventListener('input', renderUsersTable);
+
+    function renderMessagesTable(msgs) {
+      const tbody = document.getElementById('messagesTbody');
+      tbody.innerHTML = '';
+      msgs.forEach((m) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td dir="ltr">@${m.recipientUsername}</td>
+          <td style="max-width:260px;"></td>
+          <td dir="ltr">${m.senderHandle || ''}</td>
+          <td style="font-size:12px;">${m.hints?.locationLabel || ''}<br/><span style="color:#6b7280;">${m.hints?.isp || ''}</span></td>
+          <td dir="ltr" style="font-size:12px;">${m.hints?.software || ''}<br/><span style="color:#6b7280;">${m.hints?.rawIpForAdmin || ''}</span></td>
+          <td><button class="sm-btn" style="color:#dc2626;">حذف</button></td>
+        `;
+        tr.children[1].textContent = m.body;
+        tr.querySelector('button').onclick = async () => {
+          await api(`/api/admin/messages/${m.id}`, { method: 'DELETE' });
+          showToast('تم حذف الرسالة');
+          loadDashboard();
+        };
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderReportsTable(reps) {
+      const tbody = document.getElementById('reportsTbody');
+      tbody.innerHTML = '';
+      if (!reps.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#6b7280;">لا توجد بلاغات حالياً</td></tr>';
+        return;
+      }
+      reps.forEach((r) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td dir="ltr">@${r.recipientUsername}</td>
+          <td></td>
+          <td dir="ltr">${r.senderHandle || ''}</td>
+          <td>${r.reason || ''}</td>
+          <td>${r.status === 'resolved' ? '<span class="badge badge-ok">مغلق</span>' : '<span class="badge badge-ban">مفتوح</span>'}</td>
+          <td><button class="sm-btn">${r.status === 'resolved' ? 'إعادة فتح' : 'إغلاق البلاغ'}</button></td>
+        `;
+        tr.children[1].textContent = r.messageBody || '';
+        tr.querySelector('button').onclick = async () => {
+          const next = r.status === 'resolved' ? 'open' : 'resolved';
+          await api(`/api/admin/reports/${r.id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) });
+          loadDashboard();
+        };
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById('configForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await api('/api/admin/config', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          mediafireUrl: document.getElementById('cfgMediafire').value.trim(),
+          publicBaseUrl: document.getElementById('cfgBaseUrl').value.trim(),
+          announcementText: document.getElementById('cfgAnnouncement').value.trim(),
+          defaultProForNewUsers: document.getElementById('cfgDefaultPro').checked
+        })
+      });
+      showToast('تم حفظ الإعدادات بنجاح');
+    });
+
+    document.getElementById('broadcastForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await api('/api/admin/broadcast', {
+        method: 'POST',
+        body: JSON.stringify({
+          targetUsername: document.getElementById('bcTarget').value.trim(),
+          body: document.getElementById('bcBody').value.trim()
+        })
+      });
+      document.getElementById('bcBody').value = '';
+      showToast(`تم إرسال الرسالة إلى ${res.sentCount} حساب`);
+      loadDashboard();
+    });
+
+    document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: document.getElementById('adminUser').value.trim(),
+            password: document.getElementById('adminPass').value
+          })
+        });
+        if (res.user?.role !== 'admin') {
+          showToast('هذا الحساب لا يملك صلاحيات الأدمن');
+          return;
+        }
+        token = res.token;
+        localStorage.setItem('sup_token', token);
+        await initAdmin();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById('adminLogoutBtn').addEventListener('click', () => {
+      localStorage.removeItem('sup_token');
+      token = '';
+      document.getElementById('dashArea').classList.add('hidden');
+      document.getElementById('loginCard').classList.remove('hidden');
+    });
+
+    async function initAdmin() {
+      if (!token) return;
+      try {
+        await loadDashboard();
+        document.getElementById('loginCard').classList.add('hidden');
+        document.getElementById('dashArea').classList.remove('hidden');
+      } catch {
+        document.getElementById('dashArea').classList.add('hidden');
+        document.getElementById('loginCard').classList.remove('hidden');
+      }
+    }
+
+    initAdmin();
+  </script>
+</body>
+</html>
