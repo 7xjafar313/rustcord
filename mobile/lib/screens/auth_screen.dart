@@ -84,6 +84,10 @@ class _AuthScreenState extends State<AuthScreen> {
                 spacing: 8,
                 children: [
                   ActionChip(
+                    label: const Text('السيرفر الرسمي'),
+                    onPressed: () => ctrl.text = ApiClient.defaultServerUrl,
+                  ),
+                  ActionChip(
                     label: const Text('محاكي محلي'),
                     onPressed: () => ctrl.text = 'http://10.0.2.2:3000',
                   ),

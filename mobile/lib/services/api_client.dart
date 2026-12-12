@@ -8,8 +8,8 @@ class ApiClient {
   ApiClient._();
   static final ApiClient instance = ApiClient._();
 
-  static const String defaultLocalEmulatorUrl = 'http://10.0.2.2:3000';
-  String _baseUrl = defaultLocalEmulatorUrl;
+  static const String defaultServerUrl = 'https://rust-cord.onrender.com';
+  String _baseUrl = defaultServerUrl;
   String _token = '';
 
   String get baseUrl => _baseUrl;
@@ -18,13 +18,13 @@ class ApiClient {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    _baseUrl = prefs.getString('sup_server_url') ?? defaultLocalEmulatorUrl;
+    _baseUrl = prefs.getString('sup_server_url') ?? defaultServerUrl;
     _token = prefs.getString('sup_auth_token') ?? '';
   }
 
   Future<void> setServerUrl(String url) async {
     final clean = url.trim().replaceAll(RegExp(r'/+$'), '');
-    _baseUrl = clean.isEmpty ? defaultLocalEmulatorUrl : clean;
+    _baseUrl = clean.isEmpty ? defaultServerUrl : clean;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sup_server_url', _baseUrl);
   }
