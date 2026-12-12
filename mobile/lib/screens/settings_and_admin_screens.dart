@@ -238,9 +238,15 @@ class _AdminScreenState extends State<AdminScreen> {
   Map<String, dynamic> _stats = {};
   List<SupUser> _users = [];
   List<SupMessage> _messages = [];
+  List<Map<String, dynamic>> _reports = [];
   final _mfCtrl = TextEditingController();
   final _baseCtrl = TextEditingController();
+  final _annCtrl = TextEditingController();
+  final _bcTargetCtrl = TextEditingController();
   final _bcCtrl = TextEditingController();
+  final _userSearchCtrl = TextEditingController();
+  bool _defaultProForNewUsers = false;
+  String _userQuery = '';
   bool _loading = true;
 
   @override
@@ -253,53 +259,98 @@ class _AdminScreenState extends State<AdminScreen> {
   void dispose() {
     _mfCtrl.dispose();
     _baseCtrl.dispose();
+    _annCtrl.dispose();
+    _bcTargetCtrl.dispose();
     _bcCtrl.dispose();
+    _userSearchCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final ov = await ApiClient.instance.adminOverview();
-      final users = await ApiClient.instance.adminUsers();
-      final msgs = await ApiClient.instance.adminMessages();
+      final results = await Future.wait([
+        ApiClient.instance.adminOverview(),
+        ApiClient.instance.adminUsers(),
+        ApiClient.instance.adminMessages(),
+        ApiClient.instance.adminReports(),
+      ]);
       if (!mounted) return;
+      final ov = results[0] as Map<String, dynamic>;
+      final users = results[1] as List<SupUser>;
+      final msgs = results[2] as List<SupMessage>;
+      final reports = results[3] as List<Map<String, dynamic>>;
       final cfg = (ov['appConfig'] as Map?) ?? {};
       _mfCtrl.text = cfg['mediafireUrl']?.toString() ?? '';
       _baseCtrl.text = cfg['publicBaseUrl']?.toString() ?? '';
+      _annCtrl.text = cfg['announcementText']?.toString() ?? '';
       setState(() {
         _stats = Map<String, dynamic>.from((ov['stats'] as Map?) ?? {});
+        _defaultProForNewUsers = cfg['defaultProForNewUsers'] == true;
         _users = users;
         _messages = msgs;
+        _reports = reports;
         _loading = false;
       });
     } catch (e) {
       if (mounted) {
         setState(() => _loading = false);
-        showSupToast(context, e.toString());
+        showSupToast(context, e.toString().replaceFirst('Exception: ', ''));
       }
+    }
+  }
+
+  Future<void> _confirmDeleteUser(SupUser u) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف المستخدم'),
+        content: Text('هل تريد حذف حساب @${u.username} وجميع رسائله نهائياً؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await ApiClient.instance.adminDeleteUser(u.username);
+      if (mounted) showSupToast(context, 'تم حذف @${u.username}');
+      _load();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final filteredUsers = _users.where((u) {
+      if (_userQuery.isEmpty) return true;
+      return u.username.toLowerCase().contains(_userQuery) ||
+          u.displayName.toLowerCase().contains(_userQuery);
+    }).toList();
+
     return DefaultTabController(
-      length: 3,
+      length: 5,
       child: Scaffold(
         backgroundColor: const Color(0xFFF4F5F8),
         appBar: AppBar(
           backgroundColor: Colors.white,
           foregroundColor: Colors.black,
           elevation: 0,
-          title: const Text('لوحة تحكم الأدمن (sup)', style: TextStyle(fontWeight: FontWeight.w900)),
+          title: const Text('لوحة تحكم sup (الأدمن)', style: TextStyle(fontWeight: FontWeight.w900)),
           actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
           bottom: const TabBar(
+            isScrollable: true,
             labelColor: Color(0xFFFF1E78),
             unselectedLabelColor: Colors.black54,
+            indicatorColor: Color(0xFFFF1E78),
             tabs: [
-              Tab(text: 'الإعدادات'),
-              Tab(text: 'المستخدمون'),
-              Tab(text: 'الرسائل'),
+              Tab(text: '⚙️ الإعدادات'),
+              Tab(text: '👥 المستخدمون'),
+              Tab(text: '💌 الرسائل والتلميحات'),
+              Tab(text: '⚠️ البلاغات'),
+              Tab(text: '📢 رسالة عامة'),
             ],
           ),
         ),
@@ -307,6 +358,7 @@ class _AdminScreenState extends State<AdminScreen> {
             ? const Center(child: CircularProgressIndicator())
             : TabBarView(
                 children: [
+                  // 1. Config & Stats
                   ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
@@ -317,6 +369,7 @@ class _AdminScreenState extends State<AdminScreen> {
                           _MiniStat('المستخدمون', '${_stats['totalUsers'] ?? 0}'),
                           _MiniStat('الرسائل', '${_stats['totalMessages'] ?? 0}'),
                           _MiniStat('المشاهدات', '${_stats['totalViews'] ?? 0}'),
+                          _MiniStat('البلاغات', '${_stats['totalReports'] ?? _reports.length}'),
                           _MiniStat('وضع التخزين', '${_stats['storageMode'] ?? 'local'}'),
                         ],
                       ),
@@ -327,8 +380,10 @@ class _AdminScreenState extends State<AdminScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text('رابط MediaFire لتحميل APK', style: TextStyle(fontWeight: FontWeight.w900)),
-                            const SizedBox(height: 8),
+                            const Text('إعدادات التحميل والرابط العام', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                            const SizedBox(height: 12),
+                            const Text('رابط تحميل التطبيق المباشر (MediaFire URL)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                            const SizedBox(height: 6),
                             TextField(
                               controller: _mfCtrl,
                               textDirection: TextDirection.ltr,
@@ -337,119 +392,256 @@ class _AdminScreenState extends State<AdminScreen> {
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                               ),
                             ),
+                            const SizedBox(height: 4),
+                            const Text('اتركه فارغاً ليتم التحميل مباشرة من نفس الموقع (/download).', style: TextStyle(fontSize: 11, color: Colors.black54)),
                             const SizedBox(height: 12),
-                            const Text('الدومين العام (Render)', style: TextStyle(fontWeight: FontWeight.w900)),
-                            const SizedBox(height: 8),
+                            const Text('الدومين العام المخصص (Render)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                            const SizedBox(height: 6),
                             TextField(
                               controller: _baseCtrl,
                               textDirection: TextDirection.ltr,
                               decoration: InputDecoration(
-                                hintText: 'https://your-app.onrender.com',
+                                hintText: 'https://rust-cord.onrender.com',
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                               ),
                             ),
                             const SizedBox(height: 12),
+                            const Text('نص الإعلان الترحيبي', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: _annCtrl,
+                              decoration: InputDecoration(
+                                hintText: 'أرسل رسائلك بسرية تامة 100% عبر sup',
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('تفعيل Sender Hints (PRO) تلقائياً للمستخدمين الجدد', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                              value: _defaultProForNewUsers,
+                              onChanged: (v) => setState(() => _defaultProForNewUsers = v),
+                            ),
+                            const SizedBox(height: 8),
                             ElevatedButton(
                               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF1E78), foregroundColor: Colors.white),
                               onPressed: () async {
                                 await ApiClient.instance.adminUpdateConfig({
                                   'mediafireUrl': _mfCtrl.text.trim(),
                                   'publicBaseUrl': _baseCtrl.text.trim(),
+                                  'announcementText': _annCtrl.text.trim(),
+                                  'defaultProForNewUsers': _defaultProForNewUsers,
                                 });
-                                if (context.mounted) showSupToast(context, 'تم حفظ إعدادات التحميل والدومين');
+                                if (!context.mounted) return;
+                                showSupToast(context, 'تم حفظ الإعدادات بنجاح');
                               },
                               child: const Text('حفظ الإعدادات'),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 14),
+                    ],
+                  ),
+
+                  // 2. Users
+                  Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+                        child: TextField(
+                          controller: _userSearchCtrl,
+                          onChanged: (v) => setState(() => _userQuery = v.trim().toLowerCase()),
+                          decoration: InputDecoration(
+                            hintText: 'بحث باليوزر...',
+                            prefixIcon: const Icon(Icons.search),
+                            filled: true,
+                            fillColor: Colors.white,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: ListView.builder(
+                          padding: const EdgeInsets.all(14),
+                          itemCount: filteredUsers.length,
+                          itemBuilder: (_, i) {
+                            final u = filteredUsers[i];
+                            return Card(
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                              child: ListTile(
+                                title: Text(
+                                  '@${u.username} ${u.isAdmin ? '(أدمن)' : ''}',
+                                  textDirection: TextDirection.ltr,
+                                  style: const TextStyle(fontWeight: FontWeight.w800),
+                                ),
+                                subtitle: Text(
+                                  '${u.isBanned ? 'محظور' : 'نشط'} · PRO: ${u.isPro ? 'نعم' : 'لا'} · رسائل: ${u.messageCount}',
+                                  style: TextStyle(color: u.isBanned ? Colors.red : Colors.black54, fontWeight: FontWeight.w600),
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'تبديل PRO',
+                                      icon: Icon(Icons.star, color: u.isPro ? Colors.purple : Colors.grey),
+                                      onPressed: () async {
+                                        await ApiClient.instance.adminUpdateUser(u.username, {'isPro': !u.isPro});
+                                        _load();
+                                      },
+                                    ),
+                                    if (!u.isAdmin && u.username != '1') ...[
+                                      IconButton(
+                                        tooltip: u.isBanned ? 'فك الحظر' : 'حظر',
+                                        icon: Icon(Icons.block, color: u.isBanned ? Colors.red : Colors.grey),
+                                        onPressed: () async {
+                                          await ApiClient.instance.adminUpdateUser(u.username, {'isBanned': !u.isBanned});
+                                          _load();
+                                        },
+                                      ),
+                                      IconButton(
+                                        tooltip: 'حذف المستخدم',
+                                        icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                        onPressed: () => _confirmDeleteUser(u),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  // 3. Messages & Hints
+                  _messages.isEmpty
+                      ? const Center(child: Text('لا توجد رسائل بعد', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black54)))
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(14),
+                          itemCount: _messages.length,
+                          itemBuilder: (_, i) {
+                            final m = _messages[i];
+                            final loc = [m.hints?.locationLabel, m.hints?.isp].where((e) => e != null && e.isNotEmpty).join(' · ');
+                            final dev = [m.hints?.software, m.hints?.sentFrom, m.hints?.rawIpForAdmin].where((e) => e != null && e.isNotEmpty).join(' · ');
+                            return Card(
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text('إلى @${m.recipientUsername}', textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFFF1E78))),
+                                        IconButton(
+                                          icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                          onPressed: () async {
+                                            await ApiClient.instance.adminDeleteMessage(m.id);
+                                            _load();
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                    Text(m.body, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                                    const SizedBox(height: 6),
+                                    Text('المرسل: ${m.senderHandle}', style: const TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w700)),
+                                    if (loc.isNotEmpty) Text('الموقع وISP: $loc', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                    if (dev.isNotEmpty) Text('الجهاز وIP: $dev', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+
+                  // 4. Reports
+                  _reports.isEmpty
+                      ? const Center(child: Text('لا توجد بلاغات حالياً', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black54)))
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(14),
+                          itemCount: _reports.length,
+                          itemBuilder: (_, i) {
+                            final r = _reports[i];
+                            final status = r['status']?.toString() ?? 'open';
+                            final isOpen = status == 'open';
+                            return Card(
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                              child: ListTile(
+                                title: Text(r['messageBody']?.toString() ?? '—', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                subtitle: Text('المبلغ: @${r['reporterUsername'] ?? ''} · السبب: ${r['reason'] ?? ''}\nالحالة: ${isOpen ? 'مفتوح' : 'تمت المراجعة'}'),
+                                isThreeLine: true,
+                                trailing: isOpen
+                                    ? TextButton(
+                                        onPressed: () async {
+                                          await ApiClient.instance.adminResolveReport(r['id'].toString(), 'resolved');
+                                          if (!context.mounted) return;
+                                          showSupToast(context, 'تم إغلاق البلاغ');
+                                          _load();
+                                        },
+                                        child: const Text('تمت المراجعة'),
+                                      )
+                                    : const Icon(Icons.check_circle, color: Colors.green),
+                              ),
+                            );
+                          },
+                        ),
+
+                  // 5. Broadcast
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text('إرسال إعلان جماعي (Team sup)', style: TextStyle(fontWeight: FontWeight.w900)),
-                            const SizedBox(height: 8),
+                            const Text('إرسال رسالة من فريق sup', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                            const SizedBox(height: 12),
+                            const Text('اسم المستخدم المستهدف (اتركه فارغاً للإرسال للجميع)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                            const SizedBox(height: 6),
                             TextField(
-                              controller: _bcCtrl,
-                              maxLines: 3,
+                              controller: _bcTargetCtrl,
+                              textDirection: TextDirection.ltr,
                               decoration: InputDecoration(
-                                hintText: 'اكتب الرسالة العامة لجميع المستخدمين...',
+                                hintText: 'الكل',
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                               ),
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 12),
+                            const Text('نص الرسالة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                            const SizedBox(height: 6),
+                            TextField(
+                              controller: _bcCtrl,
+                              maxLines: 4,
+                              decoration: InputDecoration(
+                                hintText: 'اكتب رسالتك للمستخدمين...',
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
                             ElevatedButton(
                               style: ElevatedButton.styleFrom(backgroundColor: Colors.black, foregroundColor: Colors.white),
                               onPressed: () async {
                                 if (_bcCtrl.text.trim().isEmpty) return;
-                                final count = await ApiClient.instance.adminBroadcast(_bcCtrl.text.trim());
+                                final target = _bcTargetCtrl.text.trim();
+                                final count = await ApiClient.instance.adminBroadcast(
+                                  _bcCtrl.text.trim(),
+                                  targetUsername: target.isEmpty ? null : target,
+                                );
                                 _bcCtrl.clear();
-                                if (context.mounted) showSupToast(context, 'تم الإرسال إلى $count مستخدم');
+                                _bcTargetCtrl.clear();
+                                if (!context.mounted) return;
+                                showSupToast(context, 'تم الإرسال إلى $count مستخدم');
                               },
-                              child: const Text('إرسال للجميع'),
+                              child: const Text('إرسال الآن'),
                             ),
                           ],
                         ),
                       ),
                     ],
-                  ),
-                  ListView.builder(
-                    padding: const EdgeInsets.all(14),
-                    itemCount: _users.length,
-                    itemBuilder: (_, i) {
-                      final u = _users[i];
-                      return Card(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                        child: ListTile(
-                          title: Text('@${u.username} ${u.isAdmin ? '(Admin)' : ''}', textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w800)),
-                          subtitle: Text('PRO: ${u.isPro ? 'نعم' : 'لا'} · رسائل: ${u.messageCount}'),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: Icon(Icons.star, color: u.isPro ? Colors.purple : Colors.grey),
-                                onPressed: () async {
-                                  await ApiClient.instance.adminUpdateUser(u.username, {'isPro': !u.isPro});
-                                  _load();
-                                },
-                              ),
-                              if (u.username != '1')
-                                IconButton(
-                                  icon: Icon(Icons.block, color: u.isBanned ? Colors.red : Colors.grey),
-                                  onPressed: () async {
-                                    await ApiClient.instance.adminUpdateUser(u.username, {'isBanned': !u.isBanned});
-                                    _load();
-                                  },
-                                ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  ListView.builder(
-                    padding: const EdgeInsets.all(14),
-                    itemCount: _messages.length,
-                    itemBuilder: (_, i) {
-                      final m = _messages[i];
-                      return Card(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                        child: ListTile(
-                          title: Text(m.body, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-                          subtitle: Text('إلى @${m.recipientUsername} · ${m.hints?.locationLabel ?? ''} · ${m.hints?.rawIpForAdmin ?? ''}'),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline, color: Colors.red),
-                            onPressed: () async {
-                              await ApiClient.instance.adminDeleteMessage(m.id);
-                              _load();
-                            },
-                          ),
-                        ),
-                      );
-                    },
                   ),
                 ],
               ),

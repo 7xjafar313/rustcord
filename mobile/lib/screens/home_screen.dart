@@ -163,11 +163,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   _CircleNavBtn(icon: Icons.settings, onTap: _openGearSheet),
                   Row(
+                    textDirection: TextDirection.ltr,
                     children: [
                       GestureDetector(
                         onTap: () => setState(() => _tabIdx = 0),
                         child: Text(
-                          'INBOX',
+                          'PLAY',
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w900,
@@ -182,9 +183,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           _loadAll();
                         },
                         child: Row(
+                          textDirection: TextDirection.ltr,
                           children: [
                             Text(
-                              'PLAY',
+                              'INBOX',
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w900,

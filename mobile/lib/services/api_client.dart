@@ -198,6 +198,17 @@ class ApiClient {
     await _request('DELETE', '/api/admin/messages/$id');
   }
 
+  Future<List<Map<String, dynamic>>> adminReports() async {
+    final res = await _request('GET', '/api/admin/reports');
+    return ((res['reports'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  Future<void> adminResolveReport(String id, String status) async {
+    await _request('PATCH', '/api/admin/reports/$id', body: {'status': status});
+  }
+
   Future<void> adminUpdateConfig(Map<String, dynamic> patch) async {
     await _request('PATCH', '/api/admin/config', body: patch);
   }
