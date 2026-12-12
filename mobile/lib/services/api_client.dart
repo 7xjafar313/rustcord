@@ -18,7 +18,15 @@ class ApiClient {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    _baseUrl = prefs.getString('sup_server_url') ?? defaultServerUrl;
+    var saved = prefs.getString('sup_server_url');
+    if (prefs.getBool('sup_url_migrated_v2') != true) {
+      if (saved == null || saved.isEmpty || saved.contains('10.0.2.2') || saved.contains('127.0.0.1') || saved.contains('192.168.')) {
+        saved = defaultServerUrl;
+        await prefs.setString('sup_server_url', defaultServerUrl);
+      }
+      await prefs.setBool('sup_url_migrated_v2', true);
+    }
+    _baseUrl = (saved == null || saved.isEmpty) ? defaultServerUrl : saved;
     _token = prefs.getString('sup_auth_token') ?? '';
   }
 
@@ -52,13 +60,13 @@ class ApiClient {
     final uri = Uri.parse('$_baseUrl$path');
     late http.Response res;
     if (method == 'GET') {
-      res = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 12));
+      res = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 45));
     } else if (method == 'POST') {
-      res = await http.post(uri, headers: _headers(), body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 15));
+      res = await http.post(uri, headers: _headers(), body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 45));
     } else if (method == 'PATCH') {
-      res = await http.patch(uri, headers: _headers(), body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 15));
+      res = await http.patch(uri, headers: _headers(), body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 45));
     } else if (method == 'DELETE') {
-      res = await http.delete(uri, headers: _headers()).timeout(const Duration(seconds: 12));
+      res = await http.delete(uri, headers: _headers()).timeout(const Duration(seconds: 45));
     } else {
       throw Exception('Unsupported method');
     }
