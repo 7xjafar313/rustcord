@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/sup_models.dart';
 import '../services/api_client.dart';
+import '../services/notification_service.dart';
 import '../widgets/sup_helpers.dart';
 import 'auth_screen.dart';
 import 'hints_and_views_sheets.dart';
@@ -19,25 +21,55 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final PageController _pageCtrl = PageController();
+  Timer? _livePollTimer;
+  Set<String> _knownMessageIds = {};
+  bool _initialLoaded = false;
   SupUser? _user;
   List<SupTemplate> _templates = [];
   List<SupMessage> _messages = [];
-  int _tabIdx = 0; // 0 = INBOX, 1 = PLAY
+  int _tabIdx = 0; // 0 = PLAY, 1 = INBOX
   int _slideIdx = 0;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadAll();
+    _livePollTimer = Timer.periodic(const Duration(seconds: 6), (_) => _pollMessages());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _livePollTimer?.cancel();
     _pageCtrl.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _initialLoaded) {
+      _pollMessages();
+    }
+  }
+
+  Future<void> _pollMessages() async {
+    if (!mounted || _loading || _user == null) return;
+    try {
+      final msgs = await ApiClient.instance.getMessages();
+      if (!mounted) return;
+      final incoming = msgs.where((m) => !_knownMessageIds.contains(m.id)).toList();
+      _knownMessageIds = msgs.map((m) => m.id).toSet();
+      setState(() => _messages = msgs);
+      if (_initialLoaded && incoming.isNotEmpty) {
+        HapticFeedback.mediumImpact();
+        NotificationService.instance.showNewMessage(incoming.first.body).catchError((_) {});
+        showSupToast(context, '💌 وصلتك رسالة مجهولة جديدة!');
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadAll() async {
@@ -45,6 +77,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final me = await ApiClient.instance.getMe();
       final msgs = await ApiClient.instance.getMessages();
       if (!mounted) return;
+      _knownMessageIds = msgs.map((m) => m.id).toSet();
+      _initialLoaded = true;
       setState(() {
         _user = me.user;
         _templates = me.templates;

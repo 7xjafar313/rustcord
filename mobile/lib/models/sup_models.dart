@@ -32,6 +32,8 @@ class SupUser {
   final String id;
   final String username;
   final String displayName;
+  final String email;
+  final String createdAt;
   final String role;
   final bool isPro;
   final bool isBanned;
@@ -48,6 +50,8 @@ class SupUser {
     required this.id,
     required this.username,
     required this.displayName,
+    this.email = '',
+    this.createdAt = '',
     required this.role,
     required this.isPro,
     required this.isBanned,
@@ -68,6 +72,8 @@ class SupUser {
       id: json['id']?.toString() ?? '',
       username: json['username']?.toString() ?? '',
       displayName: json['displayName']?.toString() ?? '',
+      email: json['email']?.toString() ?? '',
+      createdAt: json['createdAt']?.toString() ?? '',
       role: json['role']?.toString() ?? 'user',
       isPro: json['isPro'] == true,
       isBanned: json['isBanned'] == true,

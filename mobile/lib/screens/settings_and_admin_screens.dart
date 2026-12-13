@@ -322,6 +322,78 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
+  Future<void> _promptResetPassword(SupUser u) async {
+    final ctrl = TextEditingController();
+    final newPass = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('تعيين كلمة مرور جديدة لـ @${u.username}'),
+        content: TextField(
+          controller: ctrl,
+          obscureText: true,
+          textDirection: TextDirection.ltr,
+          decoration: const InputDecoration(hintText: '4 أحرف على الأقل'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+            child: const Text('حفظ', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (newPass == null) return;
+    if (newPass.length < 4) {
+      if (mounted) showSupToast(context, 'كلمة المرور يجب أن تكون 4 أحرف على الأقل');
+      return;
+    }
+    await ApiClient.instance.adminUpdateUser(u.username, {'newPassword': newPass});
+    if (mounted) showSupToast(context, 'تم تحديث كلمة المرور بنجاح');
+  }
+
+  void _openUserDetails(SupUser u) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('بيانات الحساب: @${u.username}', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 12),
+              Text('الاسم الظاهر: ${u.displayName.isEmpty ? u.username : u.displayName}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text('البريد الإلكتروني (Gmail): ${u.email.isEmpty ? 'غير مسجّل' : u.email}', textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              const Text('كلمة المرور: مشفّرة (محمية بتشفير bcrypt)', style: TextStyle(fontWeight: FontWeight.w700, color: Colors.black54)),
+              const SizedBox(height: 6),
+              Text('الدور: ${u.isAdmin ? 'أدمن' : 'مستخدم'} · الحالة: ${u.isBanned ? 'محظور' : 'نشط'} · الرسائل: ${u.messageCount}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              if (u.createdAt.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text('تاريخ التسجيل: ${u.createdAt.split('T').first}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+              ],
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF1E78), foregroundColor: Colors.white),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _promptResetPassword(u);
+                },
+                icon: const Icon(Icons.key),
+                label: const Text('تعيين كلمة مرور جديدة'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final filteredUsers = _users.where((u) {
@@ -469,18 +541,25 @@ class _AdminScreenState extends State<AdminScreen> {
                             return Card(
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                               child: ListTile(
+                                onTap: () => _openUserDetails(u),
                                 title: Text(
                                   '@${u.username} ${u.isAdmin ? '(أدمن)' : ''}',
                                   textDirection: TextDirection.ltr,
                                   style: const TextStyle(fontWeight: FontWeight.w800),
                                 ),
                                 subtitle: Text(
-                                  '${u.isBanned ? 'محظور' : 'نشط'} · PRO: ${u.isPro ? 'نعم' : 'لا'} · رسائل: ${u.messageCount}',
-                                  style: TextStyle(color: u.isBanned ? Colors.red : Colors.black54, fontWeight: FontWeight.w600),
+                                  '${u.email.isNotEmpty ? '${u.email}\n' : ''}${u.isBanned ? 'محظور' : 'نشط'} · PRO: ${u.isPro ? 'نعم' : 'لا'} · رسائل: ${u.messageCount} · كلمة المرور: مشفّرة',
+                                  style: TextStyle(color: u.isBanned ? Colors.red : Colors.black54, fontWeight: FontWeight.w600, fontSize: 12),
                                 ),
+                                isThreeLine: u.email.isNotEmpty,
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
+                                    IconButton(
+                                      tooltip: 'تغيير كلمة المرور',
+                                      icon: const Icon(Icons.key, color: Colors.blueGrey),
+                                      onPressed: () => _promptResetPassword(u),
+                                    ),
                                     IconButton(
                                       tooltip: 'تبديل PRO',
                                       icon: Icon(Icons.star, color: u.isPro ? Colors.purple : Colors.grey),

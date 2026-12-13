@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/api_client.dart';
 import '../widgets/sup_helpers.dart';
 import 'home_screen.dart';
@@ -39,6 +40,7 @@ class _AuthScreenState extends State<AuthScreen> {
       } else {
         await ApiClient.instance.login(u, p);
       }
+      TextInput.finishAutofillContext(shouldSave: true);
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const HomeScreen()),
@@ -210,26 +212,37 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              TextField(
-                controller: _userCtrl,
-                textDirection: TextDirection.ltr,
-                decoration: InputDecoration(
-                  hintText: 'اسم المستخدم',
-                  filled: true,
-                  fillColor: const Color(0xFFF9FAFB),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _passCtrl,
-                obscureText: true,
-                textDirection: TextDirection.ltr,
-                decoration: InputDecoration(
-                  hintText: 'كلمة المرور',
-                  filled: true,
-                  fillColor: const Color(0xFFF9FAFB),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+              AutofillGroup(
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: _userCtrl,
+                      textDirection: TextDirection.ltr,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.username, AutofillHints.email],
+                      decoration: InputDecoration(
+                        hintText: 'اسم المستخدم أو Gmail (مثال: ali@gmail.com)',
+                        filled: true,
+                        fillColor: const Color(0xFFF9FAFB),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _passCtrl,
+                      obscureText: true,
+                      textDirection: TextDirection.ltr,
+                      autofillHints: _isRegister
+                          ? const [AutofillHints.newPassword]
+                          : const [AutofillHints.password],
+                      decoration: InputDecoration(
+                        hintText: 'كلمة المرور',
+                        filled: true,
+                        fillColor: const Color(0xFFF9FAFB),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (_isRegister) ...[

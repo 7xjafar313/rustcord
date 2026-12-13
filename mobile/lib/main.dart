@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'services/api_client.dart';
+import 'services/notification_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,6 +48,7 @@ class _SplashRouterScreenState extends State<SplashRouterScreen> {
 
   Future<void> _boot() async {
     await ApiClient.instance.init();
+    NotificationService.instance.init().catchError((_) {});
     await Future.delayed(const Duration(milliseconds: 800));
     if (!mounted) return;
     final next = ApiClient.instance.hasToken ? const HomeScreen() : const AuthScreen();

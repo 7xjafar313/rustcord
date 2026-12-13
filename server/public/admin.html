@@ -221,6 +221,8 @@
             <thead>
               <tr>
                 <th>اليوزر</th>
+                <th>البريد الإلكتروني</th>
+                <th>كلمة المرور</th>
                 <th>الدور</th>
                 <th>الحالة</th>
                 <th>الرسائل</th>
@@ -367,6 +369,9 @@
         tr.innerHTML = `
           <td><a href="/u/${u.username}" target="_blank" style="font-weight:800;" dir="ltr">@${u.username}</a></td>
           <td>${u.role === 'admin' ? '<span class="badge badge-pro">ADMIN</span>' : 'مستخدم'}</td>
+          <td dir="ltr">${u.email || '—'}</td>
+          <td><span style="font-size:12px; color:#6b7280;">مشفّرة 🔒</span></td>
+          <td>${u.role}</td>
           <td>
             ${u.isBanned ? '<span class="badge badge-ban">محظور</span>' : '<span class="badge badge-ok">نشط</span>'}
             ${u.isPro ? '<span class="badge badge-pro">PRO</span>' : ''}
@@ -374,11 +379,18 @@
           <td>${u.messageCount || 0}</td>
           <td dir="ltr">${new Date(u.createdAt).toLocaleDateString('en-GB')}</td>
           <td>
+            <button class="sm-btn" data-act="pass">كلمة مرور</button>
             <button class="sm-btn" data-act="pro">${u.isPro ? 'إلغاء PRO' : 'تفعيل PRO'}</button>
             ${u.username !== '1' ? `<button class="sm-btn" data-act="ban">${u.isBanned ? 'فك الحظر' : 'حظر'}</button>` : ''}
             ${u.username !== '1' ? `<button class="sm-btn" data-act="del" style="color:#dc2626;">حذف</button>` : ''}
           </td>
         `;
+        tr.querySelector('[data-act="pass"]').onclick = async () => {
+          const np = prompt(`أدخل كلمة مرور جديدة لـ @${u.username} (4 أحرف على الأقل):`);
+          if (!np || np.length < 4) return;
+          await api(`/api/admin/users/${u.username}`, { method: 'PATCH', body: JSON.stringify({ newPassword: np }) });
+          showToast('تم تحديث كلمة المرور');
+        };
         tr.querySelector('[data-act="pro"]').onclick = async () => {
           await api(`/api/admin/users/${u.username}`, { method: 'PATCH', body: JSON.stringify({ isPro: !u.isPro }) });
           showToast('تم تحديث صلاحية PRO');

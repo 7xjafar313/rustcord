@@ -546,10 +546,10 @@
         <button id="modeRegisterBtn" type="button" class="btn" style="flex:1; padding:10px; background:transparent; color:#6b7280;">حساب جديد</button>
       </div>
 
-      <form id="authForm" style="width:100%; display:flex; flex-direction:column; gap:10px;">
-        <input id="authUsername" class="input-field" type="text" placeholder="اسم المستخدم (مثال: ali)" required dir="ltr" />
-        <input id="authPassword" class="input-field" type="password" placeholder="كلمة المرور" required dir="ltr" />
-        <input id="authDisplayName" class="input-field hidden" type="text" placeholder="الاسم الظاهر (اختياري)" />
+      <form id="authForm" autocomplete="on" style="width:100%; display:flex; flex-direction:column; gap:10px;">
+        <input id="authUsername" class="input-field" type="text" name="username" autocomplete="username" placeholder="اسم المستخدم أو Gmail (مثال: ali أو ali@gmail.com)" required dir="ltr" />
+        <input id="authPassword" class="input-field" type="password" name="password" autocomplete="current-password" placeholder="كلمة المرور" required dir="ltr" />
+        <input id="authDisplayName" class="input-field hidden" type="text" name="name" autocomplete="name" placeholder="الاسم الظاهر (اختياري)" />
         <button id="authSubmitBtn" class="btn btn-grad" type="submit" style="width:100%; margin-top:4px;">دخول</button>
       </form>
 
@@ -1358,6 +1358,7 @@
       document.getElementById('modeRegisterBtn').style.background = 'transparent';
       document.getElementById('modeRegisterBtn').style.color = '#6b7280';
       document.getElementById('authDisplayName').classList.add('hidden');
+      document.getElementById('authPassword').setAttribute('autocomplete', 'current-password');
       document.getElementById('authSubmitBtn').textContent = 'دخول';
     });
     document.getElementById('modeRegisterBtn').addEventListener('click', () => {
@@ -1367,6 +1368,7 @@
       document.getElementById('modeLoginBtn').style.background = 'transparent';
       document.getElementById('modeLoginBtn').style.color = '#6b7280';
       document.getElementById('authDisplayName').classList.remove('hidden');
+      document.getElementById('authPassword').setAttribute('autocomplete', 'new-password');
       document.getElementById('authSubmitBtn').textContent = 'إنشاء حساب';
     });
 
@@ -1388,6 +1390,65 @@
         showToast(err.message);
       }
     });
+
+    let msgStream = null;
+    let pollTimer = null;
+
+    function notifyNewMessage(msg) {
+      showToast('💌 وصلتك رسالة مجهولة جديدة!');
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.25);
+      } catch {}
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification('رسالة جديدة على sup 💌', { body: msg.body || 'وصلتك رسالة مجهولة جديدة!' });
+        } catch {}
+      }
+    }
+
+    function startLiveMessages() {
+      if (msgStream) { msgStream.close(); msgStream = null; }
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (!authToken) return;
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+      try {
+        msgStream = new EventSource(`/api/messages/stream?token=${encodeURIComponent(authToken)}`);
+        msgStream.addEventListener('message', (e) => {
+          try {
+            const incoming = JSON.parse(e.data);
+            if (!messages.some((m) => m.id === incoming.id)) {
+              messages.unshift(incoming);
+              renderMessages();
+              notifyNewMessage(incoming);
+            }
+          } catch {}
+        });
+      } catch {}
+      pollTimer = setInterval(async () => {
+        if (!authToken) return;
+        try {
+          const data = await api('/api/messages');
+          const fresh = data.messages || [];
+          const knownIds = new Set(messages.map((m) => m.id));
+          const brandNew = fresh.filter((m) => !knownIds.has(m.id));
+          messages = fresh;
+          renderMessages();
+          if (brandNew.length > 0) notifyNewMessage(brandNew[0]);
+        } catch {}
+      }, 12000);
+    }
 
     async function loadMessages() {
       const data = await api('/api/messages');
@@ -1417,6 +1478,7 @@
 
         renderCarousel();
         await loadMessages();
+        startLiveMessages();
       } catch {
         localStorage.removeItem('sup_token');
         authToken = '';

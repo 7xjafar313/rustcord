@@ -33,6 +33,21 @@ const RESERVED_PATHS = new Set([
 ]);
 
 const recentViewCooldown = new Map();
+const messageStreams = new Map();
+
+function pushRealtimeMessage(recipientUsername, msg) {
+  const key = String(recipientUsername || '').toLowerCase();
+  const clients = messageStreams.get(key);
+  if (!clients || !clients.size) return;
+  const payload = `event: message\ndata: ${JSON.stringify(msg)}\n\n`;
+  for (const res of clients) {
+    try {
+      res.write(payload);
+    } catch {
+      clients.delete(res);
+    }
+  }
+}
 
 app.set('trust proxy', true);
 app.use(cors({ origin: true, credentials: true }));
@@ -63,7 +78,7 @@ async function requireAuth(req, res, next) {
     const authHeader = req.headers.authorization || '';
     const token = authHeader.startsWith('Bearer ')
       ? authHeader.slice(7).trim()
-      : req.cookies?.sup_token;
+      : (req.query?.token ? String(req.query.token).trim() : req.cookies?.sup_token);
     if (!token) return res.status(401).json({ error: 'يرجى تسجيل الدخول أولاً' });
 
     const payload = jwt.verify(token, config.JWT_SECRET);
@@ -158,14 +173,23 @@ app.get('/download', async (req, res) => {
 
 app.post('/api/auth/login', async (req, res) => {
   try {
-    const username = String(req.body?.username || '').trim();
+    const rawInput = String(req.body?.username || '').trim();
     const password = String(req.body?.password || '');
-    if (!username || !password) {
-      return res.status(400).json({ error: 'أدخل اسم المستخدم وكلمة المرور' });
+    if (!rawInput || !password) {
+      return res.status(400).json({ error: 'أدخل اسم المستخدم أو البريد وكلمة المرور' });
     }
-    const user = await storage.getUserByUsername(username);
+    const lowerInput = rawInput.toLowerCase();
+    let user = await storage.getUserByUsername(lowerInput);
+    if (!user && lowerInput.includes('@')) {
+      const allUsers = await storage.getAllUsers();
+      user = allUsers.find((u) => (u.email || '').toLowerCase() === lowerInput) || null;
+      if (!user) {
+        const prefix = lowerInput.split('@')[0].replace(/[^a-z0-9_.]/g, '');
+        if (prefix) user = await storage.getUserByUsername(prefix);
+      }
+    }
     if (!user) {
-      return res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
+      return res.status(401).json({ error: 'بيانات الدخول غير صحيحة' });
     }
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
@@ -184,7 +208,13 @@ app.post('/api/auth/login', async (req, res) => {
 
 app.post('/api/auth/register', async (req, res) => {
   try {
-    const rawUsername = String(req.body?.username || '').trim();
+    const rawInput = String(req.body?.username || '').trim();
+    const rawEmail = String(req.body?.email || '').trim().toLowerCase();
+    const isEmailInput = rawInput.includes('@');
+    const email = rawEmail || (isEmailInput ? rawInput.toLowerCase() : '');
+    let rawUsername = isEmailInput
+      ? rawInput.split('@')[0].replace(/[^a-zA-Z0-9_.]/g, '').slice(0, 24)
+      : rawInput;
     const password = String(req.body?.password || '');
     const displayName = String(req.body?.displayName || rawUsername).trim().slice(0, 32);
 
@@ -201,17 +231,24 @@ app.post('/api/auth/register', async (req, res) => {
       return res.status(400).json({ error: 'كلمة المرور يجب أن تكون 4 أحرف على الأقل' });
     }
 
-    const existing = await storage.getUserByUsername(lower);
+    let existing = await storage.getUserByUsername(lower);
+    if (existing && isEmailInput) {
+      const suffix = Math.floor(100 + Math.random() * 900);
+      rawUsername = `${rawUsername.slice(0, 20)}${suffix}`;
+      existing = await storage.getUserByUsername(rawUsername.toLowerCase());
+    }
     if (existing) {
       return res.status(409).json({ error: 'اسم المستخدم مستخدم بالفعل' });
     }
+    const finalLower = rawUsername.toLowerCase();
 
     const appConfig = await storage.getConfig();
     const passwordHash = await bcrypt.hash(password, 10);
     const user = await storage.createUser({
       id: createId('usr'),
       username: rawUsername,
-      usernameLower: lower,
+      usernameLower: finalLower,
+      email,
       displayName: displayName || rawUsername,
       passwordHash,
       role: 'user',
@@ -422,6 +459,35 @@ function sanitizeMessageForUser(msg, user, allUserMessages, allUserViews) {
     hints
   };
 }
+
+app.get('/api/messages/stream', requireAuth, (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  if (typeof res.flushHeaders === 'function') res.flushHeaders();
+  res.write('event: connected\ndata: {"ok":true}\n\n');
+
+  const key = req.user.usernameLower;
+  if (!messageStreams.has(key)) messageStreams.set(key, new Set());
+  messageStreams.get(key).add(res);
+
+  const hb = setInterval(() => {
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      clearInterval(hb);
+    }
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(hb);
+    const set = messageStreams.get(key);
+    if (set) {
+      set.delete(res);
+      if (!set.size) messageStreams.delete(key);
+    }
+  });
+});
 
 app.get('/api/messages', requireAuth, async (req, res) => {
   const allMessages = await storage.getMessagesForUser(req.user.usernameLower);
@@ -644,6 +710,10 @@ app.post('/api/public/profile/:username/messages', async (req, res) => {
       hints,
       sentAt: new Date().toISOString()
     });
+
+    if (!msg.isHiddenByFilter) {
+      pushRealtimeMessage(user.usernameLower, sanitizeMessageForUser(msg, user, [msg], []));
+    }
 
     res.status(201).json({
       ok: true,
