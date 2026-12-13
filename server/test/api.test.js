@@ -1,5 +1,7 @@
 const assert = require('assert');
 const os = require('os');
+process.env.NODE_ENV = 'test';
+process.env.SUP_DISABLE_FIREBASE = '1';
 const fs = require('fs');
 const path = require('path');
 

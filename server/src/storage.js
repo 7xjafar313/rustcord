@@ -26,6 +26,9 @@ function defaultState() {
 }
 
 function parseFirebaseCreds() {
+  if (process.env.SUP_DISABLE_FIREBASE === '1' || process.env.NODE_ENV === 'test') {
+    return null;
+  }
   const rawEnv = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (rawEnv && rawEnv.trim()) {
     try {
