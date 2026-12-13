@@ -48,7 +48,7 @@ class _SplashRouterScreenState extends State<SplashRouterScreen> {
 
   Future<void> _boot() async {
     await ApiClient.instance.init();
-    NotificationService.instance.init().catchError((_) {});
+    NotificationService.instance.init().catchError((_) => false);
     await Future.delayed(const Duration(milliseconds: 800));
     if (!mounted) return;
     final next = ApiClient.instance.hasToken ? const HomeScreen() : const AuthScreen();

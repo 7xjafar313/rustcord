@@ -502,6 +502,7 @@ app.get('/api/messages/stream', requireAuth, (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
   if (typeof res.flushHeaders === 'function') res.flushHeaders();
   res.write('event: connected\ndata: {"ok":true}\n\n');
 

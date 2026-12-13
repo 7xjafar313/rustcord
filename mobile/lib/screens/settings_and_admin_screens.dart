@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/sup_models.dart';
 import '../services/api_client.dart';
+import '../services/notification_service.dart';
 import '../widgets/sup_helpers.dart';
 import 'auth_screen.dart';
 
@@ -178,6 +179,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 14),
           const Padding(padding: EdgeInsets.only(bottom: 6), child: Text('Account', style: TextStyle(color: Colors.black54, fontWeight: FontWeight.w800))),
           _GroupBox(children: [
+            ListTile(
+              leading: const Icon(Icons.notifications_active_outlined, color: Color(0xFFFF1E78)),
+              title: const Text('تفعيل وتجربة الإشعارات', style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text('يضمن وصول تنبيهات الرسائل على هذا الجهاز'),
+              onTap: () async {
+                await NotificationService.instance.init(requestPermission: true);
+                final ok = await NotificationService.instance.showNewMessage('الإشعارات تعمل بنجاح على جهازك ✅', title: 'اختبار إشعارات sup 🔔');
+                if (context.mounted) {
+                  showSupToast(context, ok ? 'تم إرسال إشعار تجريبي!' : 'تحقق من إذن الإشعارات في إعدادات الهاتف');
+                }
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.dns_outlined),
               title: const Text('السيرفر المتصل', style: TextStyle(fontWeight: FontWeight.w800)),

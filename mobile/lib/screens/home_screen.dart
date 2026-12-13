@@ -37,8 +37,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    NotificationService.instance.init();
     _loadAll();
-    _livePollTimer = Timer.periodic(const Duration(seconds: 6), (_) => _pollMessages());
+    _livePollTimer = Timer.periodic(const Duration(seconds: 4), (_) => _pollMessages());
   }
 
   @override
@@ -66,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       setState(() => _messages = msgs);
       if (_initialLoaded && incoming.isNotEmpty) {
         HapticFeedback.mediumImpact();
-        NotificationService.instance.showNewMessage(incoming.first.body).catchError((_) {});
+        NotificationService.instance.showNewMessage(incoming.first.body).catchError((_) => false);
         showSupToast(context, '💌 وصلتك رسالة مجهولة جديدة!');
       }
     } catch (_) {}

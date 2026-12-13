@@ -576,6 +576,11 @@
         </div>
       </header>
 
+      <div id="notifBanner" class="hidden" style="margin:8px 14px 0; padding:10px 14px; border-radius:16px; background:#fff0f5; border:1px solid #ffd6e6; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <span style="font-size:12px; font-weight:800; color:#be123c;">🔔 فعّل الإشعارات لتصلك الرسائل فوراً</span>
+        <button id="enableNotifBtn" type="button" class="btn btn-grad" style="padding:6px 12px; font-size:12px;">تفعيل</button>
+      </div>
+
       <!-- INBOX TAB -->
       <section id="inboxView" class="inbox-body">
         <div id="carousel" class="carousel-wrap"></div>
@@ -1394,7 +1399,13 @@
     let msgStream = null;
     let pollTimer = null;
 
+    function updateTabTitle() {
+      const unread = messages.filter((m) => !m.isRead).length;
+      document.title = unread > 0 ? `(${unread}) رسالة جديدة — sup` : 'sup — رسائل مجهولة';
+    }
+
     function notifyNewMessage(msg) {
+      updateTabTitle();
       showToast('💌 وصلتك رسالة مجهولة جديدة!');
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1402,12 +1413,12 @@
         const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(880, ctx.currentTime);
-        gain.gain.setValueAtTime(0.08, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start();
-        osc.stop(ctx.currentTime + 0.25);
+        osc.stop(ctx.currentTime + 0.3);
       } catch {}
       if ('Notification' in window && Notification.permission === 'granted') {
         try {
@@ -1416,13 +1427,37 @@
       }
     }
 
+    function setupNotifBanner() {
+      const banner = document.getElementById('notifBanner');
+      const btn = document.getElementById('enableNotifBtn');
+      if (!banner || !btn) return;
+      if (!('Notification' in window) || Notification.permission !== 'default') {
+        banner.classList.add('hidden');
+        return;
+      }
+      banner.classList.remove('hidden');
+      btn.onclick = async () => {
+        try {
+          const perm = await Notification.requestPermission();
+          banner.classList.add('hidden');
+          if (perm === 'granted') {
+            new Notification('تم تفعيل إشعارات sup 🔔', { body: 'ستصلك الإشعارات هنا فور وصول أي رسالة جديدة!' });
+            showToast('تم تفعيل الإشعارات بنجاح ✅');
+          } else {
+            showToast('لم يتم السماح بالإشعارات من المتصفح');
+          }
+        } catch {
+          banner.classList.add('hidden');
+        }
+      };
+    }
+
     function startLiveMessages() {
       if (msgStream) { msgStream.close(); msgStream = null; }
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       if (!authToken) return;
-      if ('Notification' in window && Notification.permission === 'default') {
-        Notification.requestPermission().catch(() => {});
-      }
+      setupNotifBanner();
+      updateTabTitle();
       try {
         msgStream = new EventSource(`/api/messages/stream?token=${encodeURIComponent(authToken)}`);
         msgStream.addEventListener('message', (e) => {
@@ -1445,9 +1480,10 @@
           const brandNew = fresh.filter((m) => !knownIds.has(m.id));
           messages = fresh;
           renderMessages();
+          updateTabTitle();
           if (brandNew.length > 0) notifyNewMessage(brandNew[0]);
         } catch {}
-      }, 12000);
+      }, 6000);
     }
 
     async function loadMessages() {
