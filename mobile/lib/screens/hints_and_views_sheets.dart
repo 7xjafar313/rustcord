@@ -59,6 +59,43 @@ Future<void> showSenderHintsSheet(
                 ),
                 const SizedBox(height: 8),
                 Text(hints.senderHandle, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final ctrl = TextEditingController(text: hints.senderAlias);
+                    final newAlias = await showDialog<String>(
+                      context: ctx,
+                      builder: (dCtx) => AlertDialog(
+                        title: const Text('تسمية هذا المرسل (عندك فقط)'),
+                        content: TextField(
+                          controller: ctrl,
+                          decoration: const InputDecoration(hintText: 'مثال: أحمد / صديق الجامعة'),
+                        ),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('إلغاء')),
+                          TextButton(
+                            onPressed: () => Navigator.pop(dCtx, ctrl.text),
+                            child: const Text('حفظ', style: TextStyle(fontWeight: FontWeight.bold)),
+                          ),
+                        ],
+                      ),
+                    );
+                    ctrl.dispose();
+                    if (newAlias == null) return;
+                    await ApiClient.instance.adminSetSenderAlias(
+                      senderToken: hints.senderToken,
+                      ipHash: hints.ipHash,
+                      alias: newAlias.trim(),
+                    );
+                    if (ctx.mounted) {
+                      Navigator.pop(ctx);
+                      showSupToast(context, newAlias.trim().isEmpty ? 'تم مسح التسمية' : 'تم حفظ الاسم: ${newAlias.trim()}');
+                    }
+                    onBlocked?.call();
+                  },
+                  icon: const Icon(Icons.edit, size: 16),
+                  label: const Text('تسمية هذا المرسل (عندك فقط)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                ),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -129,6 +166,20 @@ Future<void> showSenderHintsSheet(
               _KvRow('شركة خدمات الهاتف والإنترنت', hints.isp),
               _KvRow('Sent from', hints.sentFrom),
               _KvRow('وقت الإرسال', formatRelativeTime(hints.capturedAt)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _SectionCard(
+            title: 'تحديد الهوية (للأدمن فقط) 🔍',
+            children: [
+              _KvRow(
+                'حساب مسجل من نفس الشبكة',
+                hints.matchedUsernames.isNotEmpty ? hints.matchedUsernames.join(', ') : 'غير مطابق لحساب مسجل',
+              ),
+              if (hints.rawIpForAdmin != null && hints.rawIpForAdmin!.isNotEmpty)
+                _KvRow('عنوان IP', hints.rawIpForAdmin!),
+              if (hints.ipHash.isNotEmpty)
+                _KvRow('بصمة الشبكة', hints.ipHash),
             ],
           ),
           if (messageId != null) ...[

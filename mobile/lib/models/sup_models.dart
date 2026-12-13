@@ -90,6 +90,10 @@ class SupUser {
 }
 
 class SenderHints {
+  final String senderToken;
+  final String ipHash;
+  final String senderAlias;
+  final List<String> matchedUsernames;
   final String senderHandle;
   final String senderAvatarEmoji;
   final String software;
@@ -106,6 +110,10 @@ class SenderHints {
   final int friendsCount;
 
   SenderHints({
+    this.senderToken = '',
+    this.ipHash = '',
+    this.senderAlias = '',
+    this.matchedUsernames = const [],
     required this.senderHandle,
     required this.senderAvatarEmoji,
     required this.software,
@@ -125,6 +133,10 @@ class SenderHints {
   factory SenderHints.fromJson(Map<String, dynamic> json) {
     final stats = (json['stats'] as Map?) ?? {};
     return SenderHints(
+      senderToken: json['senderToken']?.toString() ?? '',
+      ipHash: json['ipHash']?.toString() ?? '',
+      senderAlias: json['senderAlias']?.toString() ?? '',
+      matchedUsernames: ((json['matchedUsernames'] as List?) ?? []).map((e) => e.toString()).toList(),
       senderHandle: json['senderHandle']?.toString() ?? '@anonymous',
       senderAvatarEmoji: json['senderAvatarEmoji']?.toString() ?? '🎭',
       software: json['software']?.toString() ?? 'Unknown',

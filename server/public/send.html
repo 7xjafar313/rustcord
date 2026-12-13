@@ -406,9 +406,12 @@
       sendBtn.disabled = true;
       sendBtn.innerHTML = '<div class="spinner"></div>';
       try {
+        let localSid = localStorage.getItem('sup_sid') || '';
+        const headers = { 'Content-Type': 'application/json' };
+        if (localSid) headers['x-sup-sender'] = localSid;
         const res = await fetch(`/api/public/profile/${encodeURIComponent(route.username)}/messages`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             body,
             templateId: profileData?.template?.id || 'default',

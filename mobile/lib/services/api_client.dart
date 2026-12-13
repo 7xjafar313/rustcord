@@ -213,6 +213,14 @@ class ApiClient {
     await _request('PATCH', '/api/admin/config', body: patch);
   }
 
+  Future<void> adminSetSenderAlias({String? senderToken, String? ipHash, required String alias}) async {
+    await _request('PATCH', '/api/admin/sender-alias', body: {
+      'senderToken': senderToken ?? '',
+      'ipHash': ipHash ?? '',
+      'alias': alias,
+    });
+  }
+
   Future<int> adminBroadcast(String body, {String? targetUsername}) async {
     final res = await _request('POST', '/api/admin/broadcast', body: {
       'body': body,

@@ -9,7 +9,7 @@ const multer = require('multer');
 
 const config = require('./config');
 const { StorageManager, createId } = require('./storage');
-const { buildSenderHints, getOrCreateSenderSession } = require('./hints');
+const { buildSenderHints, getOrCreateSenderSession, getClientIp, hashIp } = require('./hints');
 
 const app = express();
 const storage = new StorageManager();
@@ -198,6 +198,10 @@ app.post('/api/auth/login', async (req, res) => {
     if (user.isBanned) {
       return res.status(403).json({ error: 'تم حظر هذا الحساب' });
     }
+    const loginIpHash = hashIp(getClientIp(req));
+    if (user.lastIpHash !== loginIpHash) {
+      await storage.updateUser(user.usernameLower, { lastIpHash: loginIpHash });
+    }
     const token = signToken(user);
     res.cookie('sup_token', token, { httpOnly: false, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 24 * 30 });
     res.json({ token, user: sanitizeUser(user) });
@@ -267,6 +271,7 @@ app.post('/api/auth/register', async (req, res) => {
         teamMessages: true,
         advancedFiltering: true
       },
+      lastIpHash: hashIp(getClientIp(req)),
       createdAt: new Date().toISOString()
     });
 
@@ -423,13 +428,27 @@ function buildSenderStats(senderToken, allUserMessages, allUserViews) {
   };
 }
 
-function sanitizeMessageForUser(msg, user, allUserMessages, allUserViews) {
+function sanitizeMessageForUser(msg, user, allUserMessages, allUserViews, senderAliases = {}, allUsers = []) {
   const canViewHints = user.role === 'admin';
   const stats = canViewHints ? buildSenderStats(msg.senderToken, allUserMessages, allUserViews) : null;
   const rawHints = msg.hints || {};
+  const alias = canViewHints
+    ? (senderAliases[msg.senderToken] || (rawHints.ipHash ? senderAliases[rawHints.ipHash] : '') || '')
+    : '';
+  const matchedUsernames = canViewHints && rawHints.ipHash && rawHints.ipHash !== 'team_sup_system'
+    ? allUsers
+        .filter((u) => u.lastIpHash && u.lastIpHash === rawHints.ipHash && u.usernameLower !== user.usernameLower)
+        .map((u) => `@${u.username}`)
+    : [];
+  const baseHandle = msg.senderHandle || `@${msg.senderToken}`;
+  const displayHandle = alias ? `${alias} (${baseHandle})` : baseHandle;
   const hints = canViewHints && msg.hints
     ? {
-        senderHandle: msg.senderHandle || `@${msg.senderToken}`,
+        senderToken: msg.senderToken || '',
+        ipHash: rawHints.ipHash || '',
+        senderAlias: alias,
+        matchedUsernames,
+        senderHandle: displayHandle,
         senderAvatarEmoji: msg.senderAvatarEmoji || '🎭',
         software: rawHints.software || 'Unknown',
         isp: rawHints.isp || 'Unknown ISP',
@@ -453,7 +472,7 @@ function sanitizeMessageForUser(msg, user, allUserMessages, allUserViews) {
     isRead: Boolean(msg.isRead),
     isFlagged: Boolean(msg.isFlagged),
     sentAt: msg.sentAt,
-    senderHandle: canViewHints ? msg.senderHandle : '@anonymous',
+    senderHandle: canViewHints ? displayHandle : '@anonymous',
     senderAvatarEmoji: canViewHints ? msg.senderAvatarEmoji || '🎭' : '🎭',
     canViewHints,
     hints
@@ -493,13 +512,17 @@ app.get('/api/messages', requireAuth, async (req, res) => {
   const allMessages = await storage.getMessagesForUser(req.user.usernameLower);
   const allViews = await storage.getViewsForUser(req.user.usernameLower);
   const blockedSet = new Set(req.user.blockedSenders || []);
+  const isAdmin = req.user.role === 'admin';
+  const appConfig = isAdmin ? await storage.getConfig() : null;
+  const allUsers = isAdmin ? await storage.listUsers() : [];
+  const aliases = appConfig?.senderAliases || {};
 
   const visible = allMessages.filter(
     (m) => !m.isHiddenByFilter && !blockedSet.has(m.senderToken) && !blockedSet.has(m.hints?.ipHash)
   );
 
   res.json({
-    messages: visible.map((m) => sanitizeMessageForUser(m, req.user, allMessages, allViews))
+    messages: visible.map((m) => sanitizeMessageForUser(m, req.user, allMessages, allViews, aliases, allUsers))
   });
 });
 
@@ -522,8 +545,10 @@ app.post('/api/messages/:id/hints', requireAuth, async (req, res) => {
   }
   const allMessages = await storage.getMessagesForUser(msg.recipientUsername);
   const allViews = await storage.getViewsForUser(msg.recipientUsername);
+  const appConfig = await storage.getConfig();
+  const allUsers = await storage.listUsers();
   res.json({
-    message: sanitizeMessageForUser(msg, req.user, allMessages, allViews)
+    message: sanitizeMessageForUser(msg, req.user, allMessages, allViews, appConfig.senderAliases || {}, allUsers)
   });
 });
 
@@ -831,6 +856,27 @@ app.patch('/api/admin/config', requireAuth, requireAdmin, async (req, res) => {
   if (typeof b.announcementText === 'string') patch.announcementText = b.announcementText.trim();
   const updated = await storage.updateConfig(patch);
   res.json({ appConfig: updated });
+});
+
+app.patch('/api/admin/sender-alias', requireAuth, requireAdmin, async (req, res) => {
+  const senderToken = String(req.body?.senderToken || '').trim();
+  const ipHash = String(req.body?.ipHash || '').trim();
+  const alias = String(req.body?.alias || '').trim().slice(0, 32);
+  if (!senderToken && !ipHash) {
+    return res.status(400).json({ error: 'يرجى تحديد معرف المرسل' });
+  }
+  const current = await storage.getConfig();
+  const senderAliases = { ...(current.senderAliases || {}) };
+  if (senderToken) {
+    if (alias) senderAliases[senderToken] = alias;
+    else delete senderAliases[senderToken];
+  }
+  if (ipHash && ipHash !== 'team_sup_system') {
+    if (alias) senderAliases[ipHash] = alias;
+    else delete senderAliases[ipHash];
+  }
+  const updated = await storage.updateConfig({ senderAliases });
+  res.json({ ok: true, senderAliases: updated.senderAliases || {} });
 });
 
 app.post('/api/admin/broadcast', requireAuth, requireAdmin, async (req, res) => {
