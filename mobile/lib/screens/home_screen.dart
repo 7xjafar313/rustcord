@@ -67,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _pickAndUpload(String kind) async {
     final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1080, imageQuality: 82);
+    final picked = await picker.pickImage(source: ImageSource.gallery, maxWidth: 960, imageQuality: 80);
     if (picked == null) return;
     try {
       final updated = await ApiClient.instance.uploadImage(File(picked.path), kind);

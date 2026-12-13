@@ -15,7 +15,7 @@ const app = express();
 const storage = new StorageManager();
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 1.5 * 1024 * 1024 }
+  limits: { fileSize: 10 * 1024 * 1024 }
 });
 
 const RESERVED_PATHS = new Set([
@@ -315,15 +315,48 @@ app.patch('/api/me', requireAuth, async (req, res) => {
   res.json({ user: sanitizeUser(updated) });
 });
 
-app.post('/api/me/upload', requireAuth, upload.single('image'), async (req, res) => {
+function detectImageMime(buffer, mimetype = '', originalname = '') {
+  if (buffer && buffer.length >= 12) {
+    if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg';
+    if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return 'image/png';
+    if (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x38) return 'image/gif';
+    if (buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+    if (buffer[0] === 0x42 && buffer[1] === 0x4d) return 'image/bmp';
+    if (buffer.toString('ascii', 4, 8) === 'ftyp') return 'image/heic';
+  }
+  if (/^image\//i.test(mimetype)) return mimetype;
+  const ext = path.extname(originalname || '').toLowerCase();
+  const extMap = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.bmp': 'image/bmp',
+    '.heic': 'image/heic',
+    '.heif': 'image/heif',
+    '.avif': 'image/avif'
+  };
+  return extMap[ext] || null;
+}
+
+app.post('/api/me/upload', requireAuth, (req, res, next) => {
+  upload.single('image')(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'حجم الصورة كبير جداً (الحد الأقصى 10MB)' : 'فشل قراءة الصورة' });
+    }
+    next();
+  });
+}, async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'لم يتم إرفاق صورة' });
     }
-    if (!/^image\/(png|jpeg|jpg|webp|gif)$/i.test(req.file.mimetype)) {
-      return res.status(400).json({ error: 'يرجى رفع صورة صالحة (PNG / JPG / WebP)' });
+    const detectedMime = detectImageMime(req.file.buffer, req.file.mimetype, req.file.originalname);
+    if (!detectedMime) {
+      return res.status(400).json({ error: 'الملف المرفق ليس صورة صالحة' });
     }
-    const dataUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+    const dataUrl = `data:${detectedMime};base64,${req.file.buffer.toString('base64')}`;
     const kind = req.body?.kind === 'avatar' ? 'avatarUrl' : 'cardPhotoUrl';
     const updated = await storage.updateUser(req.user.usernameLower, { [kind]: dataUrl });
     res.json({ url: dataUrl, user: sanitizeUser(updated) });
