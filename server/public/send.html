@@ -263,6 +263,15 @@
           <span id="charCount" class="char-count">0 / 600</span>
           <button id="diceBtn" type="button" class="dice-btn">🎲 سؤال عشوائي</button>
         </div>
+        <div style="padding:0 16px 14px;">
+          <input
+            id="senderHintInput"
+            type="text"
+            maxlength="60"
+            placeholder="تلميح عن نفسك أو أول حرف من اسمك (اختياري)"
+            style="width:100%; padding:10px 14px; border-radius:14px; border:1px solid #e5e7eb; background:#f9fafb; font-family:inherit; font-size:13px; font-weight:700; outline:none;"
+          />
+        </div>
       </div>
 
       <div class="anon-guarantee">
@@ -414,6 +423,7 @@
           headers,
           body: JSON.stringify({
             body,
+            senderHint: (document.getElementById('senderHintInput')?.value || '').trim(),
             templateId: profileData?.template?.id || 'default',
             promptText: profileData?.promptText
           })
@@ -424,6 +434,8 @@
           return;
         }
         input.value = '';
+        const hintEl = document.getElementById('senderHintInput');
+        if (hintEl) hintEl.value = '';
         charCount.textContent = '0 / 600';
         document.getElementById('composerArea').classList.add('hidden');
         document.getElementById('successArea').classList.remove('hidden');

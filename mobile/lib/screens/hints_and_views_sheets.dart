@@ -172,6 +172,8 @@ Future<void> showSenderHintsSheet(
           _SectionCard(
             title: 'تحديد الهوية (للأدمن فقط) 🔍',
             children: [
+              if (hints.senderHint.isNotEmpty)
+                _KvRow('تلميح المرسل لنفسه', hints.senderHint),
               _KvRow(
                 'حساب مسجل من نفس الشبكة',
                 hints.matchedUsernames.isNotEmpty ? hints.matchedUsernames.join(', ') : 'غير مطابق لحساب مسجل',
@@ -182,6 +184,32 @@ Future<void> showSenderHintsSheet(
                 _KvRow('بصمة الشبكة', hints.ipHash),
             ],
           ),
+          if (hints.previousMessages.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _SectionCard(
+              title: 'سجل رسائل نفس المرسل (${hints.previousMessages.length}) 💬',
+              children: hints.previousMessages.map((pm) {
+                final pmBody = pm['body']?.toString() ?? '';
+                final pmHint = pm['senderHint']?.toString() ?? '';
+                final pmTime = formatRelativeTime(pm['sentAt']?.toString() ?? '');
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(pmBody, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                      const SizedBox(height: 2),
+                      Text(
+                        pmHint.isNotEmpty ? '$pmTime · تلميح: $pmHint' : pmTime,
+                        style: const TextStyle(fontSize: 11, color: Colors.black54),
+                      ),
+                      const Divider(height: 10, color: Color(0xFFE5E7EB)),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
           if (messageId != null) ...[
             const SizedBox(height: 12),
             _SectionCard(

@@ -440,6 +440,22 @@ function sanitizeMessageForUser(msg, user, allUserMessages, allUserViews, sender
         .filter((u) => u.lastIpHash && u.lastIpHash === rawHints.ipHash && u.usernameLower !== user.usernameLower)
         .map((u) => `@${u.username}`)
     : [];
+  const previousMessages = canViewHints
+    ? allUserMessages
+        .filter((m) =>
+          m.id !== msg.id &&
+          (m.senderToken === msg.senderToken ||
+            (rawHints.ipHash && rawHints.ipHash !== 'team_sup_system' && m.hints?.ipHash === rawHints.ipHash))
+        )
+        .sort((a, b) => new Date(b.sentAt).getTime() - new Date(a.sentAt).getTime())
+        .slice(0, 20)
+        .map((m) => ({
+          id: m.id,
+          body: m.body,
+          senderHint: m.senderHint || '',
+          sentAt: m.sentAt
+        }))
+    : [];
   const baseHandle = msg.senderHandle || `@${msg.senderToken}`;
   const displayHandle = alias ? `${alias} (${baseHandle})` : baseHandle;
   const hints = canViewHints && msg.hints
@@ -447,7 +463,9 @@ function sanitizeMessageForUser(msg, user, allUserMessages, allUserViews, sender
         senderToken: msg.senderToken || '',
         ipHash: rawHints.ipHash || '',
         senderAlias: alias,
+        senderHint: msg.senderHint || '',
         matchedUsernames,
+        previousMessages,
         senderHandle: displayHandle,
         senderAvatarEmoji: msg.senderAvatarEmoji || '🎭',
         software: rawHints.software || 'Unknown',
@@ -472,6 +490,7 @@ function sanitizeMessageForUser(msg, user, allUserMessages, allUserViews, sender
     isRead: Boolean(msg.isRead),
     isFlagged: Boolean(msg.isFlagged),
     sentAt: msg.sentAt,
+    senderHint: msg.senderHint || '',
     senderHandle: canViewHints ? displayHandle : '@anonymous',
     senderAvatarEmoji: canViewHints ? msg.senderAvatarEmoji || '🎭' : '🎭',
     canViewHints,
@@ -696,6 +715,7 @@ app.post('/api/public/profile/:username/messages', async (req, res) => {
     }
 
     const body = String(req.body?.body || '').trim();
+    const senderHint = String(req.body?.senderHint || '').trim().slice(0, 60);
     if (!body) {
       return res.status(400).json({ error: 'اكتب رسالتك المجهولة أولاً' });
     }
@@ -726,6 +746,7 @@ app.post('/api/public/profile/:username/messages', async (req, res) => {
       templateId: template.id,
       promptText,
       body,
+      senderHint,
       isRead: false,
       isFlagged: false,
       isHiddenByFilter: matchesHiddenWord,

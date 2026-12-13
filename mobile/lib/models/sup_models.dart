@@ -93,7 +93,9 @@ class SenderHints {
   final String senderToken;
   final String ipHash;
   final String senderAlias;
+  final String senderHint;
   final List<String> matchedUsernames;
+  final List<Map<String, dynamic>> previousMessages;
   final String senderHandle;
   final String senderAvatarEmoji;
   final String software;
@@ -113,7 +115,9 @@ class SenderHints {
     this.senderToken = '',
     this.ipHash = '',
     this.senderAlias = '',
+    this.senderHint = '',
     this.matchedUsernames = const [],
+    this.previousMessages = const [],
     required this.senderHandle,
     required this.senderAvatarEmoji,
     required this.software,
@@ -136,7 +140,12 @@ class SenderHints {
       senderToken: json['senderToken']?.toString() ?? '',
       ipHash: json['ipHash']?.toString() ?? '',
       senderAlias: json['senderAlias']?.toString() ?? '',
+      senderHint: json['senderHint']?.toString() ?? '',
       matchedUsernames: ((json['matchedUsernames'] as List?) ?? []).map((e) => e.toString()).toList(),
+      previousMessages: ((json['previousMessages'] as List?) ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(),
       senderHandle: json['senderHandle']?.toString() ?? '@anonymous',
       senderAvatarEmoji: json['senderAvatarEmoji']?.toString() ?? '🎭',
       software: json['software']?.toString() ?? 'Unknown',
@@ -161,6 +170,7 @@ class SupMessage {
   final String templateId;
   final String promptText;
   final String body;
+  final String senderHint;
   bool isRead;
   final String sentAt;
   final String senderHandle;
@@ -173,6 +183,7 @@ class SupMessage {
     required this.templateId,
     required this.promptText,
     required this.body,
+    this.senderHint = '',
     required this.isRead,
     required this.sentAt,
     required this.senderHandle,
@@ -187,6 +198,7 @@ class SupMessage {
       templateId: json['templateId']?.toString() ?? 'default',
       promptText: json['promptText']?.toString() ?? 'أرسل لي رسائل دون الكشف عن هويتك!',
       body: json['body']?.toString() ?? '',
+      senderHint: json['senderHint']?.toString() ?? '',
       isRead: json['isRead'] == true,
       sentAt: json['sentAt']?.toString() ?? '',
       senderHandle: json['senderHandle']?.toString() ?? '@anonymous',
