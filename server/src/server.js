@@ -49,6 +49,43 @@ function pushRealtimeMessage(recipientUsername, msg) {
   }
 }
 
+async function sendPushNotification(user, title, body, data = {}) {
+  try {
+    if (!storage.messaging || !user) return;
+    const tokens = Array.isArray(user.fcmTokens) ? user.fcmTokens.filter(Boolean) : [];
+    if (!tokens.length) return;
+    const resp = await storage.messaging.sendEachForMulticast({
+      tokens,
+      notification: { title, body },
+      data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v ?? '')])),
+      android: {
+        priority: 'high',
+        notification: {
+          channelId: 'sup_messages_v2',
+          sound: 'default',
+          defaultSound: true,
+          defaultVibrateTimings: true
+        }
+      }
+    });
+    const badTokens = [];
+    resp.responses.forEach((r, idx) => {
+      if (!r.success) {
+        const code = r.error?.code || '';
+        if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token') {
+          badTokens.push(tokens[idx]);
+        }
+      }
+    });
+    if (badTokens.length > 0) {
+      const cleaned = tokens.filter((t) => !badTokens.includes(t));
+      await storage.updateUser(user.usernameLower, { fcmTokens: cleaned });
+    }
+  } catch (err) {
+    console.warn('[fcm] push error:', err.message);
+  }
+}
+
 app.set('trust proxy', true);
 app.use(cors({ origin: true, credentials: true }));
 app.use(cookieParser());
@@ -407,6 +444,17 @@ app.post('/api/me/upload', requireAuth, (req, res, next) => {
   }
 });
 
+app.post('/api/me/fcm-token', requireAuth, async (req, res) => {
+  const fcmToken = String(req.body?.token || '').trim();
+  if (!fcmToken || fcmToken.length < 20) {
+    return res.status(400).json({ error: 'توكن الإشعارات غير صالح' });
+  }
+  const existing = Array.isArray(req.user.fcmTokens) ? req.user.fcmTokens.filter((t) => t && t !== fcmToken) : [];
+  const next = [fcmToken, ...existing].slice(0, 10);
+  await storage.updateUser(req.user.usernameLower, { fcmTokens: next });
+  res.json({ ok: true, count: next.length });
+});
+
 app.delete('/api/me', requireAuth, async (req, res) => {
   if (req.user.usernameLower === config.ADMIN_USERNAME.toLowerCase()) {
     return res.status(400).json({ error: 'لا يمكن حذف حساب الأدمن الأساسي' });
@@ -760,6 +808,12 @@ app.post('/api/public/profile/:username/messages', async (req, res) => {
 
     if (!msg.isHiddenByFilter) {
       pushRealtimeMessage(user.usernameLower, sanitizeMessageForUser(msg, user, [msg], []));
+      sendPushNotification(
+        user,
+        'رسالة مجهولة جديدة 💌',
+        body.slice(0, 140),
+        { type: 'new_message', messageId: msg.id }
+      ).catch(() => {});
     }
 
     res.status(201).json({

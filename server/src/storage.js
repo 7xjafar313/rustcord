@@ -57,6 +57,7 @@ class StorageManager {
     this.state = defaultState();
     this.writeQueue = Promise.resolve();
     this.firestore = null;
+    this.messaging = null;
   }
 
   async init() {
@@ -73,6 +74,7 @@ class StorageManager {
           });
         }
         this.firestore = admin.firestore();
+        this.messaging = admin.messaging();
         this.mode = 'firebase';
         console.log('[storage] Connected to Firebase Firestore (Cloud Mode)');
       } catch (err) {

@@ -1,5 +1,7 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'api_client.dart';
 
 class NotificationService {
   NotificationService._();
@@ -11,6 +13,7 @@ class NotificationService {
 
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
+  bool _fcmListenersBound = false;
 
   Future<bool> init({bool requestPermission = true}) async {
     if (_initialized) {
@@ -18,6 +21,7 @@ class NotificationService {
         final androidImpl = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
         await androidImpl?.requestNotificationsPermission();
       }
+      _bindFcmListeners();
       return true;
     }
     try {
@@ -40,10 +44,44 @@ class NotificationService {
         await androidImpl?.requestNotificationsPermission();
       }
       _initialized = true;
+      _bindFcmListeners();
       return true;
     } catch (e) {
       debugPrint('[NotificationService] init error: $e');
       return false;
+    }
+  }
+
+  void _bindFcmListeners() {
+    if (_fcmListenersBound) return;
+    _fcmListenersBound = true;
+    try {
+      FirebaseMessaging.instance.onTokenRefresh.listen((token) {
+        ApiClient.instance.registerFcmToken(token);
+      });
+      FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+        final title = message.notification?.title ?? 'رسالة مجهولة جديدة 💌';
+        final body = message.notification?.body ?? message.data['body']?.toString() ?? 'وصلتك رسالة جديدة!';
+        showNewMessage(body, title: title);
+      });
+    } catch (e) {
+      debugPrint('[NotificationService] FCM listener error: $e');
+    }
+  }
+
+  Future<void> syncFcmToken() async {
+    try {
+      await FirebaseMessaging.instance.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null && token.isNotEmpty) {
+        await ApiClient.instance.registerFcmToken(token);
+      }
+    } catch (e) {
+      debugPrint('[NotificationService] syncFcmToken error: $e');
     }
   }
 

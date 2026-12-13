@@ -1,0 +1,83 @@
+{
+  "project_info": {
+    "project_number": "542048337094",
+    "firebase_url": "https://lover-854e1-default-rtdb.firebaseio.com",
+    "project_id": "lover-854e1",
+    "storage_bucket": "lover-854e1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:542048337094:android:f1bee1e4e539333b19ebc7",
+        "android_client_info": {
+          "package_name": "com.lover.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "542048337094-ng3m0srlcf9itcetvc603stmp0odng8j.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.lover.app",
+            "certificate_hash": "8147550bc7add32e57836d8af39cf3d593bc4902"
+          }
+        },
+        {
+          "client_id": "542048337094-f550l45tmblu81j0rbke5tms09ljui4b.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyALrOuGrYCuBtcAXfdbBctMOI5V9Yl06Fo"
+        },
+        {
+          "current_key": "AIzaSyAvTRcDB9Y3Hrhtb4ZyP3j-NHYqFnmbBgg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "542048337094-f550l45tmblu81j0rbke5tms09ljui4b.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:542048337094:android:c7f5231af9449ef319ebc7",
+        "android_client_info": {
+          "package_name": "com.sup.app.sup_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "542048337094-f550l45tmblu81j0rbke5tms09ljui4b.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyALrOuGrYCuBtcAXfdbBctMOI5V9Yl06Fo"
+        },
+        {
+          "current_key": "AIzaSyAvTRcDB9Y3Hrhtb4ZyP3j-NHYqFnmbBgg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "542048337094-f550l45tmblu81j0rbke5tms09ljui4b.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

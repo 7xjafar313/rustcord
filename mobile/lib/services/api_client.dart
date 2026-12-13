@@ -133,6 +133,13 @@ class ApiClient {
     await setToken('');
   }
 
+  Future<void> registerFcmToken(String fcmToken) async {
+    if (_token.isEmpty || fcmToken.isEmpty) return;
+    try {
+      await _request('POST', '/api/me/fcm-token', body: {'token': fcmToken});
+    } catch (_) {}
+  }
+
   Future<List<SupMessage>> getMessages() async {
     final res = await _request('GET', '/api/messages');
     return ((res['messages'] as List?) ?? [])

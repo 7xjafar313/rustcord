@@ -39,7 +39,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     NotificationService.instance.init();
     _loadAll();
-    _livePollTimer = Timer.periodic(const Duration(seconds: 4), (_) => _pollMessages());
+    _livePollTimer = Timer.periodic(
+      const Duration(seconds: 4),
+      (_) => _pollMessages(),
+    );
   }
 
   @override
@@ -62,12 +65,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       final msgs = await ApiClient.instance.getMessages();
       if (!mounted) return;
-      final incoming = msgs.where((m) => !_knownMessageIds.contains(m.id)).toList();
+      final incoming = msgs
+          .where((m) => !_knownMessageIds.contains(m.id))
+          .toList();
       _knownMessageIds = msgs.map((m) => m.id).toSet();
       setState(() => _messages = msgs);
       if (_initialLoaded && incoming.isNotEmpty) {
         HapticFeedback.mediumImpact();
-        NotificationService.instance.showNewMessage(incoming.first.body).catchError((_) => false);
+        NotificationService.instance
+            .showNewMessage(incoming.first.body)
+            .catchError((_) => false);
         showSupToast(context, '💌 وصلتك رسالة مجهولة جديدة!');
       }
     } catch (_) {}
@@ -80,6 +87,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       _knownMessageIds = msgs.map((m) => m.id).toSet();
       _initialLoaded = true;
+      NotificationService.instance.syncFcmToken();
       setState(() {
         _user = me.user;
         _templates = me.templates;
@@ -89,36 +97,51 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     } catch (_) {
       await ApiClient.instance.setToken('');
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const AuthScreen()));
+      Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute(builder: (_) => const AuthScreen()));
     }
   }
 
   String get _currentShareUrl {
     if (_user == null) return '';
-    final t = _templates.isNotEmpty ? _templates[_slideIdx % _templates.length] : null;
+    final t = _templates.isNotEmpty
+        ? _templates[_slideIdx % _templates.length]
+        : null;
     final suffix = (t != null && t.slug.isNotEmpty) ? '/${t.slug}' : '';
     return '${ApiClient.instance.baseUrl}/u/${_user!.username}$suffix';
   }
 
   Future<void> _pickAndUpload(String kind) async {
     final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery, maxWidth: 960, imageQuality: 80);
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 960,
+      imageQuality: 80,
+    );
     if (picked == null) return;
     try {
-      final updated = await ApiClient.instance.uploadImage(File(picked.path), kind);
+      final updated = await ApiClient.instance.uploadImage(
+        File(picked.path),
+        kind,
+      );
       if (mounted) {
         setState(() => _user = updated);
         showSupToast(context, 'تم رفع الصورة بنجاح');
       }
     } catch (e) {
-      if (mounted) showSupToast(context, e.toString().replaceFirst('Exception: ', ''));
+      if (mounted) {
+        showSupToast(context, e.toString().replaceFirst('Exception: ', ''));
+      }
     }
   }
 
   void _openGearSheet() {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -126,14 +149,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                title: const Text('How to share the link', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800)),
+                title: const Text(
+                  'How to share the link',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
                 onTap: () {
                   Navigator.pop(ctx);
-                  showSupToast(context, 'انسخ الرابط ثم أضفه في ستوري إنستغرام عبر ملصق Link!');
+                  showSupToast(
+                    context,
+                    'انسخ الرابط ثم أضفه في ستوري إنستغرام عبر ملصق Link!',
+                  );
                 },
               ),
               ListTile(
-                title: const Text('معاينة صفحة الإرسال العامة', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800)),
+                title: const Text(
+                  'معاينة صفحة الإرسال العامة',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
                 onTap: () async {
                   Navigator.pop(ctx);
                   final uri = Uri.parse(_currentShareUrl);
@@ -141,7 +175,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 },
               ),
               ListTile(
-                title: const Text('Settings', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800)),
+                title: const Text(
+                  'Settings',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
                 onTap: () {
                   Navigator.pop(ctx);
                   if (_user == null) return;
@@ -158,14 +196,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               if (_user?.isAdmin == true)
                 ListTile(
-                  title: const Text('👑 لوحة تحكم الأدمن', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFFF1E78))),
+                  title: const Text(
+                    '👑 لوحة تحكم الأدمن',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFFFF1E78),
+                    ),
+                  ),
                   onTap: () {
                     Navigator.pop(ctx);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminScreen())).then((_) => _loadAll());
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const AdminScreen()),
+                    ).then((_) => _loadAll());
                   },
                 ),
               ListTile(
-                title: const Text('إلغاء', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontWeight: FontWeight.w700)),
+                title: const Text(
+                  'إلغاء',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.black54,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 onTap: () => Navigator.pop(ctx),
               ),
             ],
@@ -180,7 +235,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_loading || _user == null) {
       return const Scaffold(
         backgroundColor: Colors.white,
-        body: Center(child: CircularProgressIndicator(color: Color(0xFFFF1E78))),
+        body: Center(
+          child: CircularProgressIndicator(color: Color(0xFFFF1E78)),
+        ),
       );
     }
 
@@ -225,12 +282,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w900,
-                                color: _tabIdx == 1 ? Colors.black : Colors.black38,
+                                color: _tabIdx == 1
+                                    ? Colors.black
+                                    : Colors.black38,
                               ),
                             ),
                             if (hasUnread) ...[
                               const SizedBox(width: 5),
-                              Container(width: 8, height: 8, decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle)),
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: Colors.red,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
                             ],
                           ],
                         ),
@@ -243,12 +309,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         _CircleNavBtn(
                           icon: Icons.admin_panel_settings,
                           color: const Color(0xFFFF1E78),
-                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminScreen())).then((_) => _loadAll()),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const AdminScreen(),
+                            ),
+                          ).then((_) => _loadAll()),
                         ),
                         const SizedBox(width: 6),
                         _CircleNavBtn(
                           icon: Icons.visibility_outlined,
-                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RecentViewsScreen())),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const RecentViewsScreen(),
+                            ),
+                          ),
                         ),
                       ] else
                         const SizedBox(width: 40),
@@ -257,9 +333,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ],
               ),
             ),
-            Expanded(
-              child: _tabIdx == 0 ? _buildInboxTab() : _buildPlayTab(),
-            ),
+            Expanded(child: _tabIdx == 0 ? _buildInboxTab() : _buildPlayTab()),
           ],
         ),
       ),
@@ -288,12 +362,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 margin: const EdgeInsets.symmetric(horizontal: 4),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(28),
-                  gradient: cardPhotoProvider == null ? LinearGradient(colors: colors) : null,
+                  gradient: cardPhotoProvider == null
+                      ? LinearGradient(colors: colors)
+                      : null,
                   image: cardPhotoProvider != null
                       ? DecorationImage(
                           image: cardPhotoProvider,
                           fit: BoxFit.cover,
-                          colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: 0.48), BlendMode.darken),
+                          colorFilter: ColorFilter.mode(
+                            Colors.black.withValues(alpha: 0.48),
+                            BlendMode.darken,
+                          ),
                         )
                       : null,
                 ),
@@ -312,19 +391,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 backgroundColor: Colors.white24,
                                 backgroundImage: avatarProvider,
                                 child: avatarProvider == null
-                                    ? Text((_user!.username.isNotEmpty ? _user!.username[0] : 'S').toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900))
+                                    ? Text(
+                                        (_user!.username.isNotEmpty
+                                                ? _user!.username[0]
+                                                : 'S')
+                                            .toUpperCase(),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 26,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      )
                                     : null,
                               ),
                             ),
                             const SizedBox(height: 10),
                             if (t.badge.isNotEmpty) ...[
-                              Text(t.badge, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+                              Text(
+                                t.badge,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
                               const SizedBox(height: 4),
                             ],
                             Text(
                               prompt,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ],
                         ),
@@ -336,13 +436,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       child: InkWell(
                         onTap: () => _pickAndUpload('card'),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white24,
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(color: Colors.white54),
                           ),
-                          child: const Text('🖼️ رفع صورة', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                          child: const Text(
+                            '🖼️ رفع صورة',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -371,25 +481,50 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(color: const Color(0xFFF5F6F8), borderRadius: BorderRadius.circular(26)),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF5F6F8),
+            borderRadius: BorderRadius.circular(26),
+          ),
           child: Column(
             children: [
-              const Text('الخطوة 1: انسخ رابطك', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+              const Text(
+                'الخطوة 1: انسخ رابطك',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+              ),
               const SizedBox(height: 8),
-              Text(_currentShareUrl, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, fontWeight: FontWeight.w700, fontSize: 13)),
+              Text(
+                _currentShareUrl,
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.black54,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
               const SizedBox(height: 12),
               OutlinedButton(
                 onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: _currentShareUrl));
+                  await Clipboard.setData(
+                    ClipboardData(text: _currentShareUrl),
+                  );
                   if (mounted) showSupToast(context, 'تم نسخ رابطك السري!');
                 },
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFFFF1E78),
                   side: const BorderSide(color: Color(0xFFFF1E78), width: 2),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                  padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 26,
+                    vertical: 10,
+                  ),
                 ),
-                child: const Text('انسخ الرابط', style: TextStyle(fontWeight: FontWeight.w900)),
+                child: const Text(
+                  'انسخ الرابط',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
               ),
             ],
           ),
@@ -397,28 +532,47 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(color: const Color(0xFFF5F6F8), borderRadius: BorderRadius.circular(26)),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF5F6F8),
+            borderRadius: BorderRadius.circular(26),
+          ),
           child: Column(
             children: [
-              const Text('الخطوة 2: شارك الرابط في قصة لك على إنستغرام', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+              const Text(
+                'الخطوة 2: شارك الرابط في قصة لك على إنستغرام',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+              ),
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 height: 52,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFFFF1E78), Color(0xFFFF7B1C)]),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFF1E78), Color(0xFFFF7B1C)],
+                    ),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: ElevatedButton(
-                    onPressed: () => Share.share('أرسل لي رسالة مجهولة عبر sup 🎭\n$_currentShareUrl'),
+                    onPressed: () => Share.share(
+                      'أرسل لي رسالة مجهولة عبر sup 🎭\n$_currentShareUrl',
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.transparent,
                       shadowColor: Colors.transparent,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                     ),
-                    child: const Text('شارك!', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                    child: const Text(
+                      'شارك!',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -439,32 +593,66 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   children: const [
                     SizedBox(height: 120),
                     Center(
-                      child: Text('لا توجد رسائل بعد. شارك رابطك لتلقي رسائل مجهولة! 🎭', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontWeight: FontWeight.w700)),
+                      child: Text(
+                        'لا توجد رسائل بعد. شارك رابطك لتلقي رسائل مجهولة! 🎭',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.black54,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ],
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(14, 8, 14, 100),
                   itemCount: _messages.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFF3F4F6)),
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: 1, color: Color(0xFFF3F4F6)),
                   itemBuilder: (_, i) {
                     final m = _messages[i];
                     return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 6,
+                        horizontal: 4,
+                      ),
                       leading: Container(
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: m.isRead ? const Color(0xFFF8FAFC) : const Color(0xFFFFF0F5),
+                          color: m.isRead
+                              ? const Color(0xFFF8FAFC)
+                              : const Color(0xFFFFF0F5),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: m.isRead ? const Color(0xFFE5E7EB) : const Color(0xFFFFD6E6)),
+                          border: Border.all(
+                            color: m.isRead
+                                ? const Color(0xFFE5E7EB)
+                                : const Color(0xFFFFD6E6),
+                          ),
                         ),
                         alignment: Alignment.center,
-                        child: Text(m.isRead ? '✉️' : '💌', style: const TextStyle(fontSize: 22)),
+                        child: Text(
+                          m.isRead ? '✉️' : '💌',
+                          style: const TextStyle(fontSize: 22),
+                        ),
                       ),
-                      title: Text(m.body, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: Text(formatRelativeTime(m.sentAt), style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                      trailing: const Icon(Icons.chevron_right, color: Colors.black38),
+                      title: Text(
+                        m.body,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      subtitle: Text(
+                        formatRelativeTime(m.sentAt),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.black54,
+                        ),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_right,
+                        color: Colors.black38,
+                      ),
                       onTap: () async {
                         if (!m.isRead) {
                           setState(() => m.isRead = true);
@@ -474,7 +662,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         await Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => MessageDetailScreen(message: m, isAdmin: _user!.isAdmin, onChanged: _loadAll),
+                            builder: (_) => MessageDetailScreen(
+                              message: m,
+                              isAdmin: _user!.isAdmin,
+                              onChanged: _loadAll,
+                            ),
                           ),
                         );
                       },
@@ -493,9 +685,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.black,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
-              child: const Text('تلق رسائل!', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+              child: const Text(
+                'تلق رسائل!',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+              ),
             ),
           ),
         ),
@@ -517,7 +714,10 @@ class _CircleNavBtn extends StatelessWidget {
       child: Container(
         width: 40,
         height: 40,
-        decoration: const BoxDecoration(color: Color(0xFFF3F4F6), shape: BoxShape.circle),
+        decoration: const BoxDecoration(
+          color: Color(0xFFF3F4F6),
+          shape: BoxShape.circle,
+        ),
         child: Icon(icon, color: color ?? Colors.black87, size: 21),
       ),
     );
