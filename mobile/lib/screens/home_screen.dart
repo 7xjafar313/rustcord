@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,9 +20,8 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+class _HomeScreenState extends State<HomeScreen> {
   final PageController _pageCtrl = PageController();
-  Timer? _livePollTimer;
   Set<String> _knownMessageIds = {};
   bool _initialLoaded = false;
   SupUser? _user;
@@ -36,28 +34,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     NotificationService.instance.init();
+    NotificationService.instance.onForegroundMessage = _pollMessages;
     _loadAll();
-    _livePollTimer = Timer.periodic(
-      const Duration(seconds: 4),
-      (_) => _pollMessages(),
-    );
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _livePollTimer?.cancel();
+    NotificationService.instance.onForegroundMessage = null;
     _pageCtrl.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _initialLoaded) {
-      _pollMessages();
-    }
   }
 
   Future<void> _pollMessages() async {

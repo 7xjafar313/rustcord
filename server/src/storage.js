@@ -58,6 +58,16 @@ class StorageManager {
     this.writeQueue = Promise.resolve();
     this.firestore = null;
     this.messaging = null;
+    this._cache = {
+      config: null,
+      users: new Map(),
+      allUsersLoaded: false,
+      messagesByUser: new Map(),
+      allMessages: null,
+      viewsByUser: new Map(),
+      totalViewsCount: null,
+      reports: null
+    };
   }
 
   async init() {
@@ -123,7 +133,11 @@ class StorageManager {
     const ref = this.firestore.collection('sup_meta').doc('appConfig');
     const snap = await ref.get();
     if (!snap.exists) {
-      await ref.set(defaultState().appConfig);
+      const def = defaultState().appConfig;
+      await ref.set(def);
+      this._cache.config = { ...def };
+    } else {
+      this._cache.config = { ...defaultState().appConfig, ...(snap.data() || {}) };
     }
   }
 
@@ -254,8 +268,10 @@ class StorageManager {
 
   async getConfig() {
     if (this.mode === 'firebase') {
+      if (this._cache.config) return { ...this._cache.config };
       const snap = await this.firestore.collection('sup_meta').doc('appConfig').get();
-      return { ...defaultState().appConfig, ...(snap.data() || {}) };
+      this._cache.config = { ...defaultState().appConfig, ...(snap.data() || {}) };
+      return { ...this._cache.config };
     }
     return { ...this.state.appConfig };
   }
@@ -264,8 +280,9 @@ class StorageManager {
     if (this.mode === 'firebase') {
       const ref = this.firestore.collection('sup_meta').doc('appConfig');
       await ref.set(patch, { merge: true });
-      const snap = await ref.get();
-      return { ...defaultState().appConfig, ...snap.data() };
+      const base = this._cache.config || defaultState().appConfig;
+      this._cache.config = { ...base, ...patch };
+      return { ...this._cache.config };
     }
     this.state.appConfig = { ...this.state.appConfig, ...patch };
     await this._saveLocal();
@@ -276,16 +293,34 @@ class StorageManager {
     if (!username) return null;
     const key = String(username).trim().toLowerCase();
     if (this.mode === 'firebase') {
+      if (this._cache.users.has(key)) {
+        const cached = this._cache.users.get(key);
+        return cached ? { ...cached } : null;
+      }
+      if (this._cache.allUsersLoaded) return null;
       const snap = await this.firestore.collection('sup_users').doc(key).get();
-      return snap.exists ? snap.data() : null;
+      const data = snap.exists ? snap.data() : null;
+      this._cache.users.set(key, data);
+      return data ? { ...data } : null;
     }
     return this.state.users[key] || null;
   }
 
   async listUsers() {
     if (this.mode === 'firebase') {
-      const snap = await this.firestore.collection('sup_users').get();
-      return snap.docs.map((d) => d.data()).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      if (!this._cache.allUsersLoaded) {
+        const snap = await this.firestore.collection('sup_users').get();
+        this._cache.users.clear();
+        snap.docs.forEach((d) => {
+          const u = d.data();
+          this._cache.users.set(u.usernameLower || d.id, u);
+        });
+        this._cache.allUsersLoaded = true;
+      }
+      return Array.from(this._cache.users.values())
+        .filter(Boolean)
+        .map((u) => ({ ...u }))
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
     }
     return Object.values(this.state.users).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
@@ -295,7 +330,8 @@ class StorageManager {
     const doc = { ...user, usernameLower: key };
     if (this.mode === 'firebase') {
       await this.firestore.collection('sup_users').doc(key).set(doc);
-      return doc;
+      this._cache.users.set(key, doc);
+      return { ...doc };
     }
     this.state.users[key] = doc;
     await this._saveLocal();
@@ -305,12 +341,13 @@ class StorageManager {
   async updateUser(username, patch) {
     const key = String(username).trim().toLowerCase();
     if (this.mode === 'firebase') {
+      const existing = await this.getUserByUsername(key);
+      if (!existing) return null;
       const ref = this.firestore.collection('sup_users').doc(key);
-      const snap = await ref.get();
-      if (!snap.exists) return null;
       await ref.set(patch, { merge: true });
-      const updated = await ref.get();
-      return updated.data();
+      const updated = { ...existing, ...patch };
+      this._cache.users.set(key, updated);
+      return { ...updated };
     }
     if (!this.state.users[key]) return null;
     this.state.users[key] = { ...this.state.users[key], ...patch };
@@ -322,6 +359,11 @@ class StorageManager {
     const key = String(username).trim().toLowerCase();
     if (this.mode === 'firebase') {
       await this.firestore.collection('sup_users').doc(key).delete();
+      this._cache.users.delete(key);
+      this._cache.messagesByUser.delete(key);
+      this._cache.viewsByUser.delete(key);
+      this._cache.allMessages = null;
+      this._cache.totalViewsCount = null;
       const msgs = await this.firestore.collection('sup_messages').where('recipientUsername', '==', key).get();
       const batch = this.firestore.batch();
       msgs.docs.forEach((d) => batch.delete(d.ref));
@@ -342,6 +384,13 @@ class StorageManager {
     const doc = { ...msg, id: msg.id || createId('msg') };
     if (this.mode === 'firebase') {
       await this.firestore.collection('sup_messages').doc(doc.id).set(doc);
+      const rKey = (doc.recipientUsername || '').toLowerCase();
+      if (this._cache.messagesByUser.has(rKey)) {
+        this._cache.messagesByUser.get(rKey).unshift(doc);
+      }
+      if (this._cache.allMessages) {
+        this._cache.allMessages.unshift(doc);
+      }
       return doc;
     }
     this.state.messages.unshift(doc);
@@ -352,8 +401,13 @@ class StorageManager {
   async getMessagesForUser(username) {
     const key = String(username).trim().toLowerCase();
     if (this.mode === 'firebase') {
+      if (this._cache.messagesByUser.has(key)) {
+        return [...this._cache.messagesByUser.get(key)];
+      }
       const snap = await this.firestore.collection('sup_messages').where('recipientUsername', '==', key).get();
-      return snap.docs.map((d) => d.data()).sort((a, b) => (b.sentAt || '').localeCompare(a.sentAt || ''));
+      const list = snap.docs.map((d) => d.data()).sort((a, b) => (b.sentAt || '').localeCompare(a.sentAt || ''));
+      this._cache.messagesByUser.set(key, list);
+      return [...list];
     }
     return this.state.messages
       .filter((m) => m.recipientUsername === key)
@@ -362,6 +416,10 @@ class StorageManager {
 
   async getMessageById(id) {
     if (this.mode === 'firebase') {
+      for (const list of this._cache.messagesByUser.values()) {
+        const hit = list.find((m) => m.id === id);
+        if (hit) return { ...hit };
+      }
       const snap = await this.firestore.collection('sup_messages').doc(id).get();
       return snap.exists ? snap.data() : null;
     }
@@ -370,11 +428,22 @@ class StorageManager {
 
   async updateMessage(id, patch) {
     if (this.mode === 'firebase') {
+      const existing = await this.getMessageById(id);
+      if (!existing) return null;
       const ref = this.firestore.collection('sup_messages').doc(id);
-      const snap = await ref.get();
-      if (!snap.exists) return null;
       await ref.set(patch, { merge: true });
-      return (await ref.get()).data();
+      const updated = { ...existing, ...patch };
+      const rKey = (updated.recipientUsername || '').toLowerCase();
+      if (this._cache.messagesByUser.has(rKey)) {
+        const list = this._cache.messagesByUser.get(rKey);
+        const idx = list.findIndex((m) => m.id === id);
+        if (idx !== -1) list[idx] = updated;
+      }
+      if (this._cache.allMessages) {
+        const idx = this._cache.allMessages.findIndex((m) => m.id === id);
+        if (idx !== -1) this._cache.allMessages[idx] = updated;
+      }
+      return updated;
     }
     const idx = this.state.messages.findIndex((m) => m.id === id);
     if (idx === -1) return null;
@@ -386,6 +455,13 @@ class StorageManager {
   async deleteMessage(id) {
     if (this.mode === 'firebase') {
       await this.firestore.collection('sup_messages').doc(id).delete();
+      for (const [k, list] of this._cache.messagesByUser.entries()) {
+        const filtered = list.filter((m) => m.id !== id);
+        if (filtered.length !== list.length) this._cache.messagesByUser.set(k, filtered);
+      }
+      if (this._cache.allMessages) {
+        this._cache.allMessages = this._cache.allMessages.filter((m) => m.id !== id);
+      }
       return true;
     }
     const before = this.state.messages.length;
@@ -399,8 +475,11 @@ class StorageManager {
 
   async listAllMessages(limit = 200) {
     if (this.mode === 'firebase') {
-      const snap = await this.firestore.collection('sup_messages').orderBy('sentAt', 'desc').limit(limit).get();
-      return snap.docs.map((d) => d.data());
+      if (!this._cache.allMessages) {
+        const snap = await this.firestore.collection('sup_messages').orderBy('sentAt', 'desc').limit(limit).get();
+        this._cache.allMessages = snap.docs.map((d) => d.data());
+      }
+      return this._cache.allMessages.slice(0, limit);
     }
     return [...this.state.messages]
       .sort((a, b) => (b.sentAt || '').localeCompare(a.sentAt || ''))
@@ -411,6 +490,11 @@ class StorageManager {
     const doc = { ...view, id: view.id || createId('vw') };
     if (this.mode === 'firebase') {
       await this.firestore.collection('sup_views').doc(doc.id).set(doc);
+      const rKey = (doc.recipientUsername || '').toLowerCase();
+      if (this._cache.viewsByUser.has(rKey)) {
+        this._cache.viewsByUser.get(rKey).unshift(doc);
+      }
+      if (this._cache.totalViewsCount !== null) this._cache.totalViewsCount += 1;
       return doc;
     }
     this.state.views.unshift(doc);
@@ -423,8 +507,13 @@ class StorageManager {
   async getViewsForUser(username) {
     const key = String(username).trim().toLowerCase();
     if (this.mode === 'firebase') {
+      if (this._cache.viewsByUser.has(key)) {
+        return [...this._cache.viewsByUser.get(key)];
+      }
       const snap = await this.firestore.collection('sup_views').where('recipientUsername', '==', key).get();
-      return snap.docs.map((d) => d.data()).sort((a, b) => (b.viewedAt || '').localeCompare(a.viewedAt || ''));
+      const list = snap.docs.map((d) => d.data()).sort((a, b) => (b.viewedAt || '').localeCompare(a.viewedAt || ''));
+      this._cache.viewsByUser.set(key, list);
+      return [...list];
     }
     return this.state.views
       .filter((v) => v.recipientUsername === key)
@@ -435,6 +524,7 @@ class StorageManager {
     const doc = { ...report, id: report.id || createId('rep') };
     if (this.mode === 'firebase') {
       await this.firestore.collection('sup_reports').doc(doc.id).set(doc);
+      if (this._cache.reports) this._cache.reports.unshift(doc);
       return doc;
     }
     this.state.reports.unshift(doc);
@@ -444,8 +534,11 @@ class StorageManager {
 
   async listReports() {
     if (this.mode === 'firebase') {
-      const snap = await this.firestore.collection('sup_reports').get();
-      return snap.docs.map((d) => d.data()).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      if (!this._cache.reports) {
+        const snap = await this.firestore.collection('sup_reports').get();
+        this._cache.reports = snap.docs.map((d) => d.data()).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      }
+      return [...this._cache.reports];
     }
     return [...this.state.reports].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
@@ -456,7 +549,12 @@ class StorageManager {
       const snap = await ref.get();
       if (!snap.exists) return null;
       await ref.set(patch, { merge: true });
-      return (await ref.get()).data();
+      const updated = { ...snap.data(), ...patch };
+      if (this._cache.reports) {
+        const idx = this._cache.reports.findIndex((r) => r.id === id);
+        if (idx !== -1) this._cache.reports[idx] = updated;
+      }
+      return updated;
     }
     const idx = this.state.reports.findIndex((r) => r.id === id);
     if (idx === -1) return null;
@@ -469,10 +567,13 @@ class StorageManager {
     const users = await this.listUsers();
     const messages = await this.listAllMessages(1000);
     const reports = await this.listReports();
-    const totalViews =
-      this.mode === 'firebase'
-        ? (await this.firestore.collection('sup_views').count().get()).data().count
-        : this.state.views.length;
+    let totalViews = this.state.views.length;
+    if (this.mode === 'firebase') {
+      if (this._cache.totalViewsCount === null) {
+        this._cache.totalViewsCount = (await this.firestore.collection('sup_views').count().get()).data().count;
+      }
+      totalViews = this._cache.totalViewsCount;
+    }
     return {
       storageMode: this.mode,
       totalUsers: users.length,

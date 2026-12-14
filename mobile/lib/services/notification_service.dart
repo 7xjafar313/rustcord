@@ -14,6 +14,7 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
   bool _fcmListenersBound = false;
+  VoidCallback? onForegroundMessage;
 
   Future<bool> init({bool requestPermission = true}) async {
     if (_initialized) {
@@ -63,6 +64,10 @@ class NotificationService {
         final title = message.notification?.title ?? 'رسالة مجهولة جديدة 💌';
         final body = message.notification?.body ?? message.data['body']?.toString() ?? 'وصلتك رسالة جديدة!';
         showNewMessage(body, title: title);
+        onForegroundMessage?.call();
+      });
+      FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+        onForegroundMessage?.call();
       });
     } catch (e) {
       debugPrint('[NotificationService] FCM listener error: $e');

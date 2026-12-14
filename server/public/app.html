@@ -1397,7 +1397,6 @@
     });
 
     let msgStream = null;
-    let pollTimer = null;
 
     function updateTabTitle() {
       const unread = messages.filter((m) => !m.isRead).length;
@@ -1454,7 +1453,6 @@
 
     function startLiveMessages() {
       if (msgStream) { msgStream.close(); msgStream = null; }
-      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       if (!authToken) return;
       setupNotifBanner();
       updateTabTitle();
@@ -1471,19 +1469,6 @@
           } catch {}
         });
       } catch {}
-      pollTimer = setInterval(async () => {
-        if (!authToken) return;
-        try {
-          const data = await api('/api/messages');
-          const fresh = data.messages || [];
-          const knownIds = new Set(messages.map((m) => m.id));
-          const brandNew = fresh.filter((m) => !knownIds.has(m.id));
-          messages = fresh;
-          renderMessages();
-          updateTabTitle();
-          if (brandNew.length > 0) notifyNewMessage(brandNew[0]);
-        } catch {}
-      }, 6000);
     }
 
     async function loadMessages() {
