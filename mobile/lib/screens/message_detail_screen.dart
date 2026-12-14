@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:gal/gal.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/sup_models.dart';
@@ -31,6 +32,7 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
   int _platIdx = 2; // 0 snap, 1 x, 2 ig
   bool _hintsLoading = false;
   bool _sharing = false;
+  bool _saving = false;
 
   Future<void> _seeHints() async {
     setState(() => _hintsLoading = true);
@@ -74,6 +76,33 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
       if (mounted) showSupToast(context, 'تعذر إنشاء صورة الرد');
     } finally {
       if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  Future<void> _saveCardToGallery() async {
+    setState(() => _saving = true);
+    try {
+      final boundary = _cardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 3.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+      final bytes = byteData.buffer.asUint8List();
+
+      final hasAccess = await Gal.hasAccess(toAlbum: true);
+      if (!hasAccess) {
+        await Gal.requestAccess(toAlbum: true);
+      }
+      await Gal.putImageBytes(
+        bytes,
+        album: 'sup',
+        name: 'sup_msg_${DateTime.now().millisecondsSinceEpoch}',
+      );
+      if (mounted) showSupToast(context, 'تم حفظ صورة الرسالة في المعرض 📸');
+    } catch (e) {
+      if (mounted) showSupToast(context, 'تعذر حفظ الصورة في الجهاز');
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -173,8 +202,10 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton.outlined(
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  onPressed: () => setState(() => _gradIdx++),
+                  icon: _saving
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.camera_alt_outlined),
+                  onPressed: _saving ? null : _saveCardToGallery,
                 ),
                 const SizedBox(width: 14),
                 GestureDetector(
