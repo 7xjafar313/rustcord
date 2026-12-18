@@ -415,22 +415,49 @@
       sendBtn.disabled = true;
       sendBtn.innerHTML = '<div class="spinner"></div>';
       try {
-        let localSid = localStorage.getItem('sup_sid') || '';
+        let localSid = '';
+        try {
+          localSid = localStorage.getItem('sup_sid') || '';
+        } catch {}
         const headers = { 'Content-Type': 'application/json' };
         if (localSid) headers['x-sup-sender'] = localSid;
-        const res = await fetch(`/api/public/profile/${encodeURIComponent(route.username)}/messages`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            body,
-            senderHint: (document.getElementById('senderHintInput')?.value || '').trim(),
-            templateId: profileData?.template?.id || 'default',
-            promptText: profileData?.promptText
-          })
+        const payload = JSON.stringify({
+          body,
+          senderHint: (document.getElementById('senderHintInput')?.value || '').trim(),
+          templateId: profileData?.template?.id || 'default',
+          promptText: profileData?.promptText
         });
-        const data = await res.json();
+        const endpoint = `/api/public/profile/${encodeURIComponent(route.username)}/messages`;
+        const sendReq = async () => {
+          const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 25000) : null;
+          try {
+            return await fetch(endpoint, {
+              method: 'POST',
+              headers,
+              body: payload,
+              signal: ctrl ? ctrl.signal : undefined
+            });
+          } finally {
+            if (timer) clearTimeout(timer);
+          }
+        };
+        let res;
+        try {
+          res = await sendReq();
+        } catch {
+          res = await sendReq();
+        }
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = rawText ? JSON.parse(rawText) : {};
+        } catch {
+          showToast(res.ok ? 'تم الإرسال!' : `خطأ من السيرفر (${res.status})، حاول مجدداً`);
+          if (!res.ok) return;
+        }
         if (!res.ok) {
-          showToast(data.error || 'تعذر الإرسال');
+          showToast(data.error || `تعذر الإرسال (${res.status})`);
           return;
         }
         input.value = '';
@@ -439,8 +466,8 @@
         charCount.textContent = '0 / 600';
         document.getElementById('composerArea').classList.add('hidden');
         document.getElementById('successArea').classList.remove('hidden');
-      } catch {
-        showToast('فشل الاتصال بالسيرفر');
+      } catch (err) {
+        showToast('تعذر الاتصال بالسيرفر، تأكد من الإنترنت وحاول مجدداً');
       } finally {
         sendBtn.disabled = false;
         sendBtn.innerHTML = '<span>إرسال رسالة مجهولة!</span>';
